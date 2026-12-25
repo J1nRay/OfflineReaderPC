@@ -11,6 +11,7 @@ const isWin32 = args.some(a => a.startsWith('--win32'));
 const archArg = args.find(a => a.startsWith('--win32='));
 const arch = archArg ? archArg.split('=')[1] : 'x64';
 
+const output = process.env.READER_BUILD_DIR;
 const cache = path.join(__dirname, 'node_modules', '.cache', 'reader');
 const archive = path.join(cache, `electron-v${require('electron/package.json').version}-win32-${arch}.zip`);
 
@@ -27,7 +28,8 @@ const archive = path.join(cache, `electron-v${require('electron/package.json').v
       electronLanguages: ['zh-CN', 'zh-TW', 'en-US'],
       appId: 'com.offlinereader.pc',
       productName: 'OfflineReader',
-      directories: { output: 'release' },
+      directories: { output: output || 'release' },
+      ...(output ? {artifactName: 'OfflineReader-'+pkg.version+'-'+arch+'.exe'} : {}),
       files: ['dist', 'dist-electron', '!node_modules/**/*'],
       win: {
         icon: 'public/icons/icon.ico',

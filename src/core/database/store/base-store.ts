@@ -60,7 +60,8 @@ export class BaseStoreDatabase<T> implements DatabaseStoreInterface<T> {
           .transaction([this.storeName], 'readwrite')
           .objectStore(this.storeName)
           .put(_val);
-        requ.onsuccess = () => reso();
+        requ.transaction!.oncomplete = () => reso();
+        requ.transaction!.onabort = () => reje(requ.transaction?.error || new Error('保存失败'));
         requ.onerror = () => {
           GLOBAL_LOG.error(this.tag, 'put', requ.error);
           return reje(requ.error);

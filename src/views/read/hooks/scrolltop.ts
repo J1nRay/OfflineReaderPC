@@ -153,8 +153,17 @@ export function useScrollTop(pid: string, detailUrl: string) {
     if (!ready || !last || jumping) return;
     const { index } = last;
     const top = main().getBoundingClientRect().top - (block(index)?.getBoundingClientRect().top || 0);
-    void shelf.updateReadProgress(pid, detailUrl, index, Math.max(0, top), last, percent.value,
+    return shelf.updateReadProgress(pid, detailUrl, index, Math.max(0, top), last, percent.value,
       lengths.value.length ? lengths.value : undefined);
+  };
+  const flush = async () => {
+    if (!ready || jumping) throw Error('章节加载中');
+    clearTimeout(timer);
+    if (!capture()) throw Error('位置不可用');
+    update();
+    if (!last) throw Error('位置不可用');
+    checkpoint();
+    await save();
   };
   const schedule = () => {
     clearTimeout(timer);
@@ -242,5 +251,5 @@ export function useScrollTop(pid: string, detailUrl: string) {
     window.removeEventListener('beforeunload', checkpoint);
     CSS.highlights.delete('result');
   });
-  return { spread, page, pages, capture, restore, display, turn, schedule, reflow, load, update, percent, remaining, travel, back, forward, remember, jump, highlight };
+  return { flush, spread, page, pages, capture, restore, display, turn, schedule, reflow, load, update, percent, remaining, travel, back, forward, remember, jump, highlight };
 }

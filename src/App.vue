@@ -8,6 +8,7 @@ import { useWindowStore } from './store/window';
 import { useSettingsStore } from './store/settings';
 import { useScrollTopStore } from './store/scrolltop';
 import { useMessage } from './hooks/message';
+import Updates from './components/Updates.vue';
 import TitleBar from './components/title-bar/index.vue';
 import Message from './components/message/index.vue';
 import BackTop from './components/backtop/index.vue';
@@ -76,6 +77,7 @@ document.title = `${TITLE_MAP[route.path] || 'OfflineReader'} - OfflineReader`;
       </router-view>
     </div>
     <BackTop v-if="settings.options.enableReadBacktop" :threshold="500" />
+    <Updates />
     <Message />
   </div>
 </template>

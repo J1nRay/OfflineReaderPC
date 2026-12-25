@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { Logger } from './logger';
 import { Database } from './database';
 import { IpcRenderer } from './ipc-renderer';
@@ -42,7 +43,7 @@ export class Core {
     }
     await Core.initDatabase().catch((e: any) => errors.push(e));
     Core.setValue(window, 'METADATA', {
-      version: '1.9.0',
+      version,
       branch: 'main',
       commit: '-',
       date: new Date().toISOString(),

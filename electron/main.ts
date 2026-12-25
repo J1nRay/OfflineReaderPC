@@ -1,4 +1,5 @@
 import { app, BrowserWindow, FileFilter, ipcMain, dialog, Menu, shell, globalShortcut } from 'electron';
+import { registerUpdates } from './updates';
 import path from 'node:path';
 import fs from 'fs/promises';
 import { registerVoice, closeVoice } from './voice';
@@ -12,7 +13,7 @@ process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
 let normalBounds: Electron.Rectangle | undefined;
 let hotkey = '';
 let win: BrowserWindow | null = null;
-const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
+const VITE_DEV_SERVER_URL = !app.isPackaged && process.env['VITE_DEV_SERVER_URL'];
 const icon = path.join(process.env.VITE_PUBLIC, 'icons/icon.ico');
 const windowSizeConfigPath = path.join(app.getPath('userData'), 'window_size');
 
@@ -49,6 +50,7 @@ const createWindow = (width?: number, height?: number) => {
     }
   });
 
+  registerUpdates(win);
   win.webContents.on('render-process-gone', closeVoice);
   win.on('closed', () => {
     closeVoice();
@@ -131,8 +133,7 @@ const registerIpc = () => {
     e.returnValue = app.getPath('userData');
   });
   ipcMain.on(EventCode.ASYNC_CLOSE_WINDOW, () => {
-    win = null;
-    app.quit();
+    win?.close();
   });
   ipcMain.on(EventCode.ASYNC_SET_WINDOW_MINIMIZE, () => win?.minimize());
   ipcMain.on(EventCode.ASYNC_SET_WINDOW_MAXIMIZE_OR_RESTORE, () => {

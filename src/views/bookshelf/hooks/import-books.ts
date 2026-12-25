@@ -1,3 +1,4 @@
+import { beforeInstall } from '../../../core/update-save';
 import { commitImport, scanRecords } from '../../../core/database/library';
 import { migrate } from '../../../core/book/correction';
 import { useBookmarkStore } from '../../../store/bookmark';
@@ -60,6 +61,9 @@ export const useImportBooks = (options?: { getTargetGroupId?: () => string }) =>
   const visible = ref(false);
   const isLoading = ref(false);
   const books = ref<ImportBook[]>([]);
+  beforeInstall(() => {
+    if (isLoading.value || visible.value || books.value.some(book => book.importing)) throw Error('导入中');
+  });
   const folder = ref(localStorage.getItem('library-folder') || '');
   const hasTxt = computed(() => books.value.some(b => !/\.epub$/i.test(b.filename)));
   const currentIndex = ref(0);

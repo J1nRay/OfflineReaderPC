@@ -63,4 +63,5 @@ app.on('browser-window-created',(_,w)=>{
     } catch(e){log(e.stack);app.exit(1);}
   });
 });
-require('../release/win-unpacked/resources/app.asar/dist-electron/main.js');
+const output = process.argv.includes('--rehearsal') ? 'rehearsal/x64/' : '';
+require('../release/'+output+'win-unpacked/resources/app.asar/dist-electron/main.js');

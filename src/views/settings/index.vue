@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import Updates from '../../components/Updates.vue';
 import ShortcutField from './shortcut-field.vue';
 import LibraryTools from './library-tools.vue';
 import { computed, onMounted, ref } from 'vue';
@@ -320,10 +321,11 @@ onMounted(refreshDataSize);
           <a class="repo-link" href="https://github.com/J1nRay/OfflineReaderPC" target="_blank" rel="noopener noreferrer">GitHub · J1nRay/OfflineReaderPC ↗</a>
           <div class="settings-about-tags">
             <span class="settings-about-tag">TXT / EPUB 导入</span>
-            <span class="settings-about-tag">无需联网</span>
+            <span class="settings-about-tag">离线阅读</span>
           </div>
         </div>
       </div>
+      <Updates settings />
     </section>
 
     <ParseRuleDialog v-model="ruleDialogVisible" :rule="ruleDialogRule" />

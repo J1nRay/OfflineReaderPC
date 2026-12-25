@@ -450,6 +450,15 @@ onUnmounted(() => {
   stopAutoRead();
 });
 
+import { beforeInstall } from '../../core/update-save';
+beforeInstall(async () => {
+  tick();
+  if (statsFailed) throw Error('统计未保存');
+  stopAutoRead();
+  speech.stop();
+  await position.flush();
+});
+let statsFailed = false;
 import { recordReading, statsOff } from '../../core/reading-stats';
 let readingTimer = 0;
 let lastTick = Date.now();
@@ -461,6 +470,7 @@ const tick = () => {
       (!autoReading.value && !(playing.value && !paused.value) && lastTick - lastInput > 180000)) return;
   try { recordReading(detailUrl, start, lastTick); }
   catch {
+    statsFailed = true;
     clearInterval(readingTimer);
     message.warning('无法保存阅读统计，请检查本地存储空间');
   }
