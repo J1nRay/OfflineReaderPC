@@ -1,6 +1,6 @@
 {
     "name": "offline-reader-pc",
-    "version": "1.9.0",
+    "version": "2.0.0",
     "description": "轻量本地离线阅读器（TXT 与 EPUB，无联网书城）",
     "private": true,
     "license": "MIT",
