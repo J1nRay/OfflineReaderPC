@@ -1,12 +1,16 @@
-import { app, BrowserWindow, FileFilter, ipcMain, dialog, Menu, shell } from 'electron';
+import { app, BrowserWindow, FileFilter, ipcMain, dialog, Menu, shell, globalShortcut } from 'electron';
 import path from 'node:path';
 import fs from 'fs/promises';
+import { registerVoice, closeVoice } from './voice';
+import { registerLibrary } from './library';
 import { EventCode } from '../events';
 
 process.env.DIST = path.join(__dirname, '../dist');
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(process.env.DIST, '../public');
 process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
 
+let normalBounds: Electron.Rectangle | undefined;
+let hotkey = '';
 let win: BrowserWindow | null = null;
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 const icon = path.join(process.env.VITE_PUBLIC, 'icons/icon.ico');
@@ -33,7 +37,7 @@ const createWindow = (width?: number, height?: number) => {
     minWidth: 720,
     minHeight: 520,
     frame: false,
-    backgroundColor: '#F2F6FC',
+    backgroundColor: '#f5f6f2',
     show: false,
     icon,
     webPreferences: {
@@ -45,6 +49,11 @@ const createWindow = (width?: number, height?: number) => {
     }
   });
 
+  win.webContents.on('render-process-gone', closeVoice);
+  win.on('closed', () => {
+    closeVoice();
+    if (hotkey) globalShortcut.unregister(hotkey);
+  });
   win.once('ready-to-show', () => win?.show());
 
   if (VITE_DEV_SERVER_URL) {
@@ -54,8 +63,9 @@ const createWindow = (width?: number, height?: number) => {
   }
 
   Menu.setApplicationMenu(null);
+  win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(details => {
-    shell.openExternal(details.url);
+    if (/^https?:\/\//i.test(details.url)) shell.openExternal(details.url);
     return { action: 'deny' };
   });
 
@@ -67,13 +77,53 @@ const createWindow = (width?: number, height?: number) => {
   win.on('enter-full-screen', () => send(EventCode.ASYNC_WINDOW_IS_FULLSCREEN, true));
   win.on('leave-full-screen', () => send(EventCode.ASYNC_WINDOW_IS_FULLSCREEN, false));
   win.on('resize', () => {
-    if (!win || win.isMaximized() || win.isFullScreen()) return;
+    if (!win || normalBounds || win.isMaximized() || win.isFullScreen()) return;
     const [w, h] = win.getSize();
     fs.writeFile(windowSizeConfigPath, JSON.stringify({ width: w, height: h }), 'utf-8').catch(() => void 0);
   });
 };
 
 const registerIpc = () => {
+  registerLibrary();
+  registerVoice();
+  ipcMain.handle(EventCode.PIN, () => {
+    if (!win) return false;
+    win.setAlwaysOnTop(!win.isAlwaysOnTop());
+    return win.isAlwaysOnTop();
+  });
+  ipcMain.handle(EventCode.MINI, () => {
+    if (!win) return false;
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (normalBounds) {
+      win.setMinimumSize(720, 520);
+      win.setBounds(normalBounds);
+      normalBounds = undefined;
+      return false;
+    }
+    if (win.isMaximized()) win.unmaximize();
+    normalBounds = win.getBounds();
+    win.setMinimumSize(380, 320);
+    win.setSize(460, 560);
+    return true;
+  });
+  ipcMain.handle(EventCode.QUICK_HIDE, (_, key: string) => {
+    if (key === hotkey) return hotkey;
+    if (!key) {
+      if (hotkey) globalShortcut.unregister(hotkey);
+      return hotkey = '';
+    }
+    if (!/^Control\+Alt\+[A-Z]$/.test(key)) return hotkey;
+    const registered = globalShortcut.register(key, () => {
+      if (!win) return;
+      if (win.isVisible() && !win.isMinimized()) win.hide();
+      else { win.show(); win.focus(); }
+    });
+    if (registered) {
+      if (hotkey) globalShortcut.unregister(hotkey);
+      hotkey = key;
+    }
+    return hotkey;
+  });
   ipcMain.on(EventCode.SYNC_IS_DEV, e => {
     e.returnValue = !!VITE_DEV_SERVER_URL;
   });
@@ -92,9 +142,6 @@ const registerIpc = () => {
   ipcMain.on(EventCode.ASYNC_WINDOW_SET_FULLSCREEN, (_, is: boolean) => win?.setFullScreen(is));
   ipcMain.on(EventCode.ASYNC_ZOOM_WINDOW, (_, val: number) => {
     if (win && win.webContents.getZoomFactor() !== val) win.webContents.setZoomFactor(val);
-  });
-  ipcMain.on(EventCode.ASYNC_OPEN_DEVTOOLS, () => {
-    if (win && !win.webContents.isDevToolsOpened()) win.webContents.openDevTools();
   });
   ipcMain.on(EventCode.ASYNC_OPEN_APP_DATA_FOLDER, () => {
     shell.openPath(app.getPath('userData'));
@@ -139,6 +186,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     if (!win) return;
+    if (!win.isVisible()) win.show();
     win.isMinimized() && win.restore();
     win.focus();
   });

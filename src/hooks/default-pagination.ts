@@ -37,5 +37,7 @@ export const useDefaultPagination = <T>(options: PaginationOptions<T>) => {
 
   const reset = () => (currentPage.value = 1);
 
+  if (options.keyword) watch(options.keyword, reset);
+
   return { currentPage, total, totalPage, pages, pageSize, reset };
 };

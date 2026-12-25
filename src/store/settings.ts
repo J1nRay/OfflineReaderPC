@@ -11,6 +11,8 @@ export const useSettingsStore = defineStore('Settings', {
     id: nanoid(),
     options: {
       enableReadBacktop: true,
+      indent: 2,
+      shortcuts: { ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', F10: 'F10', 'ctrl+b': 'ctrl+b' },
       enableTransition: true,
       enableScrollToggleChapter: false,
       enableAutoTextColor: false,
@@ -23,7 +25,7 @@ export const useSettingsStore = defineStore('Settings', {
       enableEyeCare: false
     },
     readStyle: {
-      background: DefaultReadColor.GREEN_QINGCAO,
+      background: DefaultReadColor.PAPER,
       fontSize: 17.5,
       fontWeight: 'normal',
       letterSpacing: 1.5,
@@ -36,7 +38,6 @@ export const useSettingsStore = defineStore('Settings', {
     scrollbarStepValue: 300,
     window: { zoomFactor: 1 },
     txtParse: { maxLines: 300 },
-    debug: false
   }),
   getters: {
     backgroundColor(): string {

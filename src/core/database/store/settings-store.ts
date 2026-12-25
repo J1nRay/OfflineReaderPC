@@ -27,7 +27,7 @@ export class SettingsStoreDatabase extends BaseStoreDatabase<SettingsEntity> {
       super.put({ id: state.id, use: true, settings: state }).catch(e => {
         GLOBAL_LOG.error(this.tag, 'watch', e);
       });
-    }, 3 * 1000);
+    }, 250);
     useSettingsStore().$subscribe((_, state) => {
       debo(super.revocationProxy(state));
     }, { deep: true });

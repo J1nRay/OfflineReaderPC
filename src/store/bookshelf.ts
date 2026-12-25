@@ -14,6 +14,9 @@ export type Book = {
   latestChapterTitle?: string;
   searchIndex: string;
   readIndex: number;
+  readPercent?: number;
+  deletedAt?: number;
+  favorite?: boolean;
   readChapterTitle: string;
   lastReadTime: number;
   /** 章节总数 */
@@ -35,7 +38,7 @@ export const useBookshelfStore = defineStore('Bookshelf', {
   getters: {
     /** 按手动排序序号（默认导入时间）倒序 */
     books(): Book[] {
-      return Array.from(this._books.values()).sort(
+      return Array.from(this._books.values()).filter(b => !b.deletedAt).sort(
         (a, b) => (b.sortIndex || b.timestamp) - (a.sortIndex || a.timestamp)
       );
     }
@@ -59,14 +62,22 @@ export const useBookshelfStore = defineStore('Bookshelf', {
         const _entity = replaceInvisibleStr(entity);
         if (!_entity.id.trim()) throw newError('ID 为空');
         if (!_entity.pid.trim() || !_entity.detailPageUrl.trim()) throw newError('PID 或 DetailUrl 为空');
+        await GLOBAL_DB.store.bookshelfStore.put(_entity);
+        this.cache(_entity);
+      } catch (e: any) {
+        useMessage().error(e.message);
+        return errorHandler(e);
+      }
+    },
+    cache(_entity: BookshelfStoreEntity) {
         const {
           id, pid, detailPageUrl, bookname, author, coverImageUrl,
           chapterList, latestChapterTitle, searchIndex, readIndex, lastReadTime, timestamp,
           wordCount, groupId, sortIndex
         } = _entity;
-        await GLOBAL_DB.store.bookshelfStore.put(_entity);
         this._books.set(id, {
           id, pid, detailPageUrl, bookname, author, coverImageUrl,
+          readPercent: _entity.readPercent, deletedAt: _entity.deletedAt, favorite: _entity.favorite,
           latestChapterTitle, searchIndex, readIndex,
           readChapterTitle: chapterList[readIndex]?.title,
           lastReadTime: lastReadTime || 0,
@@ -76,10 +87,6 @@ export const useBookshelfStore = defineStore('Bookshelf', {
           sortIndex: sortIndex || timestamp,
           timestamp
         });
-      } catch (e: any) {
-        useMessage().error(e.message);
-        return errorHandler(e);
-      }
     },
     async remove(id: string): Promise<void> {
       try {
@@ -126,13 +133,13 @@ export const useBookshelfStore = defineStore('Bookshelf', {
       await this.updateFields(id, { sortIndex });
     },
     /** 更新阅读进度 */
-    async updateReadProgress(pid: string, detailPageUrl: string, readIndex: number, readScrollTop: number) {
+    async updateReadProgress(pid: string, detailPageUrl: string, readIndex: number, readScrollTop: number, anchor?: BookshelfStoreEntity['anchor'], readPercent?: number, chapterLengths?: number[]) {
       const entity = await this.getBookshelfEntity(pid, detailPageUrl);
       if (isNull(entity) || !entity) return;
       await this.put({
         ...entity,
         readIndex,
-        readScrollTop,
+        readScrollTop, anchor, readPercent, chapterLengths: chapterLengths || entity.chapterLengths,
         lastReadTime: Date.now()
       });
     }

@@ -6,7 +6,8 @@ import { useBookshelfStore, type Book } from '../../store/bookshelf';
 import { useDefaultPagination } from '../../hooks/default-pagination';
 import { useMessage } from '../../hooks/message';
 import { formatAgo } from '../../core/utils';
-import { DEFAULT_COVER } from '../../assets/cover';
+import { bookCover } from '../../assets/cover';
+import Dialog from '../../components/dialog/index.vue';
 import Icon from '../../components/icon/index.vue';
 import RcButton from '../../components/button/index.vue';
 import SearchInput from '../../components/search-input/index.vue';
@@ -15,10 +16,12 @@ import Pagination from '../../components/pagination/index.vue';
 const router = useRouter();
 const message = useMessage();
 const bookshelf = useBookshelfStore();
+const confirming = ref(false);
+import ReadingStats from './reading-stats.vue';
 const keyword = ref('');
 
 /** 有过阅读记录的书籍，按最近阅读时间倒序 */
-const source = computed(() => bookshelf.books.filter(b => b.lastReadTime > 0));
+const source = computed(() => bookshelf.books.filter(b => b.lastReadTime > 0).sort((a, b) => b.lastReadTime - a.lastReadTime));
 
 const { currentPage, total, totalPage, pages } = useDefaultPagination<Book>({
   source,
@@ -40,6 +43,7 @@ const continueRead = (book: Book) => {
 
 /** 阅读进度百分比，按已读章节数占章节总数的比例计算 */
 const progressOf = (book: Book) => {
+  if (book.readPercent != null) return book.readPercent;
   if (!book.chapterCount || book.readIndex < 0) return 0;
   return Math.min(100, Math.round(((book.readIndex + 1) / book.chapterCount) * 100));
 };
@@ -53,16 +57,19 @@ const formatWords = (count: number) => {
 const clearOne = async (book: Book) => {
   const entity = await bookshelf.getBookshelfEntity(book.pid, book.detailPageUrl);
   if (!entity) return;
-  await bookshelf.put({ ...entity, readIndex: -1, readScrollTop: 0, lastReadTime: 0 });
+  localStorage.removeItem('reader-position:' + entity.detailPageUrl);
+  await bookshelf.put({ ...entity, readIndex: -1, readScrollTop: 0, anchor: undefined, readPercent: undefined, lastReadTime: 0 });
   message.success('已清除阅读记录');
 };
 
 const clearAll = async () => {
+  confirming.value = false;
   const list = source.value;
   if (list.length < 1) return;
   for (const book of list) {
     const entity = await bookshelf.getBookshelfEntity(book.pid, book.detailPageUrl);
-    if (entity) await bookshelf.put({ ...entity, readIndex: -1, readScrollTop: 0, lastReadTime: 0 });
+    if (entity) localStorage.removeItem('reader-position:' + entity.detailPageUrl);
+    if (entity) await bookshelf.put({ ...entity, readIndex: -1, readScrollTop: 0, anchor: undefined, readPercent: undefined, lastReadTime: 0 });
   }
   message.success('已清空阅读记录');
 };
@@ -77,14 +84,18 @@ const clearAll = async () => {
       </div>
       <div class="rc-page-header-actions">
         <SearchInput v-model="keyword" placeholder="搜索书名 / 作者" width="240px" />
-        <RcButton icon="trash" :disabled="total === 0" @click="clearAll">清空记录</RcButton>
+        <RcButton icon="trash" :disabled="!source.length" @click="confirming = true">清空记录</RcButton>
       </div>
     </div>
 
+    <Dialog v-model="confirming" title="清空全部阅读记录？" confirm-text="清空记录" @confirm="clearAll">
+      将重置全部 {{ source.length }} 本书的阅读进度，包括搜索结果以外的书。书籍、书签与独立的阅读统计会保留。
+    </Dialog>
+    <ReadingStats @read="continueRead" />
     <ul v-if="pages.length > 0" class="history-list">
       <li v-for="book in pages" :key="book.id" class="history-item" @click="continueRead(book)">
         <div class="history-cover">
-          <img :src="book.coverImageUrl || DEFAULT_COVER" :alt="book.bookname" />
+          <img :src="bookCover(book)" :alt="book.bookname" />
         </div>
         <div class="history-info">
           <p class="history-name rc-ellipsis">{{ book.bookname }}</p>

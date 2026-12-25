@@ -29,7 +29,7 @@ const ICON_NAME: Record<MessageType, string> = {
 <style scoped lang="scss">
 .rc-message-container {
   position: fixed;
-  top: 16px;
+  top: calc(var(--rc-title-bar-height) + 8px);
   left: 50%;
   z-index: 3000;
   display: flex;

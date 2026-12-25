@@ -1,5 +1,7 @@
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import ShortcutField from './shortcut-field.vue';
+import LibraryTools from './library-tools.vue';
+import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { EventCode } from '../../../events';
 import { TxtParserType, type TxtParseRule } from '../../core/book/txt-parser';
@@ -23,6 +25,15 @@ const windowStore = useWindowStore();
 const txtParseRuleStore = useTxtParseRuleStore();
 const { rules } = storeToRefs(txtParseRuleStore);
 
+const controls: Record<string,string> = { ArrowLeft: '上一章', ArrowRight: '下一章', F10: '沉浸阅读', 'ctrl+b': '返回书架' };
+const presets: Record<string,string[]> = {
+  ArrowLeft: ['ArrowLeft','a','j'], ArrowRight: ['ArrowRight','d','k'],
+  F10: ['F10','F8','F9'], 'ctrl+b': ['ctrl+b','b','h']
+};
+const resetKeys = () => {
+  settings.options.shortcuts = Object.fromEntries(Object.keys(controls).map(key => [key,key]));
+  message.success('阅读快捷键已恢复默认');
+};
 const typeOptions = [
   { label: '书名', value: TxtParserType.BOOK_NAME },
   { label: '作者', value: TxtParserType.AUTHOR },
@@ -30,6 +41,13 @@ const typeOptions = [
   { label: '章节列表', value: TxtParserType.CHAPTER_LIST }
 ];
 
+const expanded = ref(false);
+const grouped = computed(() => typeOptions.flatMap(({ value }) => {
+  const list = rules.value.filter(r => r.type === value);
+  return list.map((rule, index) => ({ rule, index, total: list.length }));
+}));
+const defaults = computed(() => grouped.value.filter(r => !r.index));
+const hiddenCount = computed(() => grouped.value.length - defaults.value.length);
 const typeName = (type: TxtParserType) => typeOptions.find(t => t.value === type)?.label || '-';
 
 /* 解析规则新增 / 编辑 */
@@ -37,6 +55,7 @@ const ruleDialogVisible = ref(false);
 const ruleDialogRule = ref<TxtParseRule | null>(null);
 
 const openAdd = () => {
+  expanded.value = true;
   ruleDialogRule.value = null;
   ruleDialogVisible.value = true;
 };
@@ -62,9 +81,6 @@ const changeTheme = (value: string) => settings.setTheme(value as 'os' | 'light'
 
 /* 缩放 */
 const changeZoom = () => windowStore.setZoomFactor(settings.window.zoomFactor);
-
-/* 开发者 */
-const openDevtools = () => GLOBAL_IPC.send(EventCode.ASYNC_OPEN_DEVTOOLS);
 
 /* 关于 */
 const appVersion = METADATA.version;
@@ -102,11 +118,15 @@ const refreshDataSize = async () => {
 
 const openDataFolder = () => GLOBAL_IPC.send(EventCode.ASYNC_OPEN_APP_DATA_FOLDER);
 
+import { clearLibrary } from '../../core/database/library';
 const clearCache = async () => {
   if (clearing.value) return;
   clearing.value = true;
   try {
-    await GLOBAL_DB.clearBookData();
+    await clearLibrary();
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('reader-position:')) localStorage.removeItem(key);
+    }
     // 同步清空内存中的书籍、分组、书签与阅读状态
     useBookshelfStore()._books.clear();
     useBookGroupStore()._groups = [];
@@ -123,9 +143,9 @@ const clearCache = async () => {
     windowStore.readProgress = 0;
     clearDialogVisible.value = false;
     await refreshDataSize();
-    message.success('缓存已清空');
+    message.success('书库已清空');
   } catch (e: any) {
-    message.error(e?.message || '清空缓存失败');
+    message.error(e?.message || '清空书库失败');
   } finally {
     clearing.value = false;
   }
@@ -143,6 +163,10 @@ onMounted(refreshDataSize);
     <section class="settings-section">
       <h3 class="settings-section-title">外观</h3>
       <div class="settings-row">
+        <span>全局隐藏 / 恢复窗口</span>
+        <ShortcutField label="全局隐藏 / 恢复窗口" :presets="['', 'Control+Alt+H','Control+Alt+Q']" />
+      </div>
+      <div class="settings-row">
         <span class="settings-row-label">主题</span>
         <div class="settings-row-control">
           <button v-for="t in themeOptions" :key="t.value" :class="['settings-choice', settings.theme === t.value ? 'active' : '']" @click="changeTheme(t.value)">
@@ -159,6 +183,17 @@ onMounted(refreshDataSize);
       </div>
     </section>
 
+    <section class="settings-section">
+      <div class="shortcut-head">
+        <h3 class="settings-section-title">阅读快捷键</h3>
+        <RcButton size="small" @click="resetKeys">恢复默认</RcButton>
+      </div>
+      <p class="settings-hint">选择预设，或点「自定义」后按下单键或组合键。按 Esc 取消。</p>
+      <div class="settings-row" v-for="(label,action) in controls" :key="action">
+        <span>{{ label }}</span>
+        <ShortcutField :action="action" :label="label" :presets="presets[action]" />
+      </div>
+    </section>
     <section class="settings-section">
       <h3 class="settings-section-title">阅读</h3>
       <div class="settings-row">
@@ -199,6 +234,7 @@ onMounted(refreshDataSize);
 
     <section class="settings-section">
       <h3 class="settings-section-title">数据与存储</h3>
+      <LibraryTools @change="refreshDataSize" />
       <div class="settings-row">
         <span class="settings-row-label">存储位置</span>
         <div class="settings-row-control settings-storage-control">
@@ -214,9 +250,9 @@ onMounted(refreshDataSize);
         </div>
       </div>
       <div class="settings-row">
-        <span class="settings-row-label">清空缓存</span>
+        <span class="settings-row-label">清空书库</span>
         <div class="settings-row-control">
-          <RcButton size="small" type="danger" @click="clearDialogVisible = true">清空缓存</RcButton>
+          <RcButton size="small" type="danger" @click="clearDialogVisible = true">清空书库</RcButton>
         </div>
       </div>
       <p class="settings-hint">清空后已导入的书籍、章节正文、书签与分组将被删除，设置与解析规则会保留。</p>
@@ -237,46 +273,36 @@ onMounted(refreshDataSize);
         <span class="settings-row-label">章节解析规则</span>
         <RcButton size="small" icon="plus" @click="openAdd">新增规则</RcButton>
       </div>
+      <p class="settings-hint">每类第一条用于下次导入。展开后可调整顺序，修改自动保存。</p>
       <ul class="settings-rules">
-        <li v-for="rule in rules" :key="rule.id" class="settings-rule">
+        <li v-for="{rule, index, total} in expanded ? grouped : defaults" :key="rule.id" class="settings-rule">
           <div class="settings-rule-main">
             <div class="settings-rule-head">
-              <span class="settings-rule-name">{{ rule.name }}</span>
               <span class="settings-rule-type">{{ typeName(rule.type) }}</span>
-              <span v-if="rule.builtIn" class="settings-rule-tag">内置</span>
+              <span class="settings-rule-name rc-ellipsis" :title="rule.example">{{ rule.example }}</span>
+              <span v-if="!index" class="settings-rule-tag">默认</span>
             </div>
-            <code class="settings-rule-value rc-ellipsis" :title="rule.value">{{ rule.value }}</code>
-            <span class="settings-rule-example">示例：{{ rule.example }}</span>
+            <template v-if="expanded">
+              <code class="settings-rule-value rc-ellipsis" :title="rule.value">{{ rule.value }}</code>
+              <span class="settings-rule-example">{{ rule.builtIn ? '内置' : '自定义' }}{{ rule.name === '内置' ? '' : ' · ' + rule.name }}</span>
+            </template>
           </div>
-          <div v-if="!rule.builtIn" class="settings-rule-actions">
-            <button class="settings-icon-btn" title="编辑" @click="openEdit(rule)">
-              <Icon name="edit" :size="14" />
-            </button>
-            <button class="settings-icon-btn danger" title="删除" @click="removeRule(rule.id)">
-              <Icon name="trash" :size="14" />
-            </button>
+          <div v-if="expanded" class="settings-rule-actions">
+            <template v-if="total > 1">
+              <button class="settings-icon-btn" title="上移" :disabled="!index" @click="txtParseRuleStore.move(rule,-1)">↑</button>
+              <button class="settings-icon-btn" title="下移" :disabled="index === total - 1" @click="txtParseRuleStore.move(rule,1)">↓</button>
+            </template>
+            <template v-if="!rule.builtIn">
+              <button class="settings-icon-btn" title="编辑" @click="openEdit(rule)"><Icon name="edit" :size="14" /></button>
+              <button class="settings-icon-btn danger" title="删除" @click="removeRule(rule.id)"><Icon name="trash" :size="14" /></button>
+            </template>
           </div>
         </li>
       </ul>
-    </section>
-
-    <section class="settings-section">
-      <h3 class="settings-section-title">开发者</h3>
-      <div class="settings-row">
-        <span class="settings-row-label">调试模式</span>
-        <div class="settings-row-control">
-          <label class="settings-switch">
-            <input v-model="settings.debug" type="checkbox" />
-            <span />
-          </label>
-        </div>
-      </div>
-      <div class="settings-row">
-        <span class="settings-row-label">开发者工具</span>
-        <div class="settings-row-control">
-          <RcButton size="small" @click="openDevtools">打开控制台</RcButton>
-        </div>
-      </div>
+      <button class="rules-toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起规则' : '展开全部规则（另有 ' + hiddenCount + ' 条）' }}
+        <Icon name="down" :size="13" />
+      </button>
     </section>
 
     <section class="settings-section">
@@ -291,21 +317,19 @@ onMounted(refreshDataSize);
             <span class="settings-about-version">v{{ appVersion }}</span>
           </div>
           <p class="settings-about-desc">免费、开源、轻量、纯净、无广告的本地离线阅读器</p>
+          <a class="repo-link" href="https://github.com/J1nRay/OfflineReaderPC" target="_blank" rel="noopener noreferrer">GitHub · J1nRay/OfflineReaderPC ↗</a>
           <div class="settings-about-tags">
-            <span class="settings-about-tag">本地 TXT 导入</span>
+            <span class="settings-about-tag">TXT / EPUB 导入</span>
             <span class="settings-about-tag">无需联网</span>
           </div>
         </div>
-      </div>
-      <div class="settings-about-footer">
-        <span>作者：DeepSeek-V4.1-Flash &amp; JinRay</span>
       </div>
     </section>
 
     <ParseRuleDialog v-model="ruleDialogVisible" :rule="ruleDialogRule" />
 
-    <Dialog v-model="clearDialogVisible" title="清空缓存" width="400px" confirm-text="清空" @confirm="clearCache">
-      <p class="settings-clear-tip">将删除所有已导入的书籍、章节正文、书签与分组数据，删除后无法恢复。</p>
+    <Dialog v-model="clearDialogVisible" title="清空书库" width="400px" confirm-text="清空" @confirm="clearCache">
+      <p class="settings-clear-tip">将删除所有已导入的书籍（含回收站）、章节正文、书签与分组数据，删除后无法恢复。</p>
       <p class="settings-clear-tip">设置与解析规则不受影响。</p>
     </Dialog>
   </div>
@@ -331,6 +355,12 @@ onMounted(refreshDataSize);
   font-weight: 600;
 }
 
+.shortcut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  .settings-section-title { margin: 0; }
+}
 .settings-row {
   display: flex;
   align-items: center;
@@ -376,7 +406,7 @@ onMounted(refreshDataSize);
   }
   &.active {
     border-color: var(--rc-primary);
-    background-color: rgba(30, 120, 235, 0.08);
+    background-color: rgba(39, 145, 123, 0.08);
     color: var(--rc-primary);
   }
 }
@@ -454,12 +484,29 @@ onMounted(refreshDataSize);
 }
 
 .settings-rules {
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   list-style: none;
 }
 
+.repo-link, .rules-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  color: var(--rc-primary);
+  font-size: 13px;
+  &:hover { text-decoration: underline; }
+}
+.rules-toggle {
+  display: flex;
+  margin: 12px auto 0;
+  &[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
+.settings-rule-type, .settings-rule-tag { flex: none; }
+.settings-icon-btn:disabled { opacity: .35; cursor: default; }
 .settings-rule {
   display: flex;
   align-items: center;
@@ -499,7 +546,7 @@ onMounted(refreshDataSize);
 }
 
 .settings-rule-tag {
-  background-color: rgba(30, 120, 235, 0.12);
+  background-color: rgba(39, 145, 123, 0.12);
   color: var(--rc-primary);
 }
 
@@ -536,7 +583,7 @@ onMounted(refreshDataSize);
   color: var(--rc-text-secondary);
   transition: all 0.2s ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--rc-primary);
     border-color: var(--rc-primary);
   }
@@ -554,7 +601,7 @@ onMounted(refreshDataSize);
   padding: 18px;
   border: 1px solid var(--rc-border);
   border-radius: var(--rc-radius);
-  background-image: linear-gradient(135deg, rgba(30, 120, 235, 0.09), rgba(30, 120, 235, 0.01));
+  background-image: linear-gradient(135deg, rgba(39, 145, 123, 0.09), rgba(39, 145, 123, 0.01));
 }
 
 .settings-about-logo {
@@ -567,7 +614,7 @@ onMounted(refreshDataSize);
   border-radius: 14px;
   background-color: var(--rc-primary);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(30, 120, 235, 0.28);
+  box-shadow: 0 6px 16px rgba(39, 145, 123, 0.28);
 }
 
 .settings-about-main {

@@ -117,17 +117,6 @@ export class Database {
     return size;
   }
 
-  /** 清空书籍 / 正文 / 书签 / 分组数据（保留设置与解析规则） */
-  public async clearBookData(): Promise<void> {
-    if (isNull(this._store)) return;
-    await Promise.all([
-      this._store.bookshelfStore.clear(),
-      this._store.bookGroupStore.clear(),
-      this._store.textContentStore.clear(),
-      this._store.bookmarkStore.clear()
-    ]);
-  }
-
   private createStore(
     storeName: string,
     storeParams: IDBObjectStoreParameters | null,

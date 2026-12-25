@@ -24,7 +24,7 @@ export class BookmarkStoreDatabase extends BaseStoreDatabase<BookmarkStoreEntity
           .transaction([this.storeName], 'readonly')
           .objectStore(this.storeName)
           .index('index_chapterUrl')
-          .getAll(chapterUrl);
+          .getAll([chapterUrl]);
         requ.onsuccess = () => reso(isUndefined(requ.result) ? null : requ.result);
         requ.onerror = () => rejectAndLog(this.tag, 'getByChapterUrl', requ.error, reje);
       } catch (e) {

@@ -17,6 +17,11 @@ export type BookshelfStoreEntity = {
   detailPageUrl: string;
   readIndex: number;
   readScrollTop: number;
+  readPercent?: number;
+  anchor?: { index: number; paragraph: number; offset: number; inset: number };
+  chapterLengths?: number[];
+  deletedAt?: number;
+  favorite?: boolean;
   /** 检索字段：书名 作者 */
   searchIndex: string;
   /** 最近阅读时间 */

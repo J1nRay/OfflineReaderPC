@@ -4,6 +4,8 @@ import type { FontData } from '../../core/font';
 export type SettingsOptions = {
   /** 阅读界面回到顶部 */
   enableReadBacktop: boolean;
+  indent: number;
+  shortcuts: Record<string,string>;
   /** 过渡动画 */
   enableTransition: boolean;
   /** 滚动至顶/底部切换上/下一章节 */
@@ -59,5 +61,4 @@ export type Settings = {
   window: WindowConfig;
   /** TXT 解析配置 */
   txtParse: TxtParseConfig;
-  debug: boolean;
 };

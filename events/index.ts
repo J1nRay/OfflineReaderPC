@@ -1,4 +1,13 @@
 export const EventCode = {
+  CHOOSE_FOLDER: 'library-choose-folder',
+  SCAN_FOLDER: 'library-scan-folder',
+  AUTO_BACKUP: 'library-auto-backup',
+  BACKUP_DIR: 'library-backup-dir',
+  VOICE: 'reader-voice',
+  VOICE_EVENT: 'reader-voice-event',
+  PIN: 'window-pin',
+  MINI: 'window-mini',
+  QUICK_HIDE: 'window-quick-hide',
   /** 关闭窗口 */
   ASYNC_CLOSE_WINDOW: 'EVENT_CODE_ASYNC_CLOSE_WINDOW',
   /** 窗口最小化 */
@@ -14,7 +23,6 @@ export const EventCode = {
   /** 缩放窗口 */
   ASYNC_ZOOM_WINDOW: 'EVENT_CODE_ASYNC_ZOOM_WINDOW',
   /** 打开控制台 */
-  ASYNC_OPEN_DEVTOOLS: 'EVENT_CODE_ASYNC_OPEN_DEVTOOLS',
   /** 打开应用数据目录 */
   ASYNC_OPEN_APP_DATA_FOLDER: 'EVENT_CODE_ASYNC_OPEN_APP_DATA_FOLDER',
   /** 显示打开文件对话框 */

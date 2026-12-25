@@ -11,6 +11,9 @@ const isWin32 = args.some(a => a.startsWith('--win32'));
 const archArg = args.find(a => a.startsWith('--win32='));
 const arch = archArg ? archArg.split('=')[1] : 'x64';
 
+const cache = path.join(__dirname, 'node_modules', '.cache', 'reader');
+const archive = path.join(cache, `electron-v${require('electron/package.json').version}-win32-${arch}.zip`);
+
 (async () => {
   if (!isWin32) {
     console.log('仅配置了 Windows 打包，请使用 --win32');
@@ -19,10 +22,13 @@ const arch = archArg ? archArg.split('=')[1] : 'x64';
   await builder.build({
     targets: Platform.WINDOWS.createTarget(['nsis'], arch === 'ia32' ? builder.Arch.ia32 : builder.Arch.x64),
     config: {
+      electronDist: process.env.READER_ELECTRON_DIST || (fs.existsSync(archive) ? cache : undefined),
+      compression: 'maximum',
+      electronLanguages: ['zh-CN', 'zh-TW', 'en-US'],
       appId: 'com.offlinereader.pc',
       productName: 'OfflineReader',
       directories: { output: 'release' },
-      files: ['dist', 'dist-electron'],
+      files: ['dist', 'dist-electron', '!node_modules/**/*'],
       win: {
         icon: 'public/icons/icon.ico',
         target: ['nsis']

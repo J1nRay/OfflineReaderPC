@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import Icon from '../icon/index.vue';
 
 const props = withDefaults(defineProps<{
@@ -23,6 +23,8 @@ const val = computed({
   set: v => emit('update:modelValue', v)
 });
 
+const field = ref<HTMLInputElement>();
+defineExpose({ focus: () => field.value?.select() });
 const clear = () => emit('update:modelValue', '');
 </script>
 
@@ -30,7 +32,7 @@ const clear = () => emit('update:modelValue', '');
   <div class="rc-search-input" :style="{ width }">
     <Icon name="search" :size="15" class="rc-search-icon" />
     <input
-      v-model="val"
+      ref="field" v-model="val" :aria-label="placeholder" @keydown.esc="clear"
       class="rc-search-field"
       type="text"
       :placeholder="placeholder"

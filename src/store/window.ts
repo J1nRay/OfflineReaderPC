@@ -5,6 +5,9 @@ import { EventCode } from '../../events';
 export const useWindowStore = defineStore('Window', {
   state: () => ({
     currentPath: PagePath.BOOKSHELF as PagePath | '/settings',
+    pinned: false,
+    mini: false,
+    hideKey: '',
     isDark: false,
     isMaximize: false,
     isFullScreen: false,
@@ -30,6 +33,18 @@ export const useWindowStore = defineStore('Window', {
     },
     setFullScreen(is: boolean) {
       GLOBAL_IPC.send(EventCode.ASYNC_WINDOW_SET_FULLSCREEN, is);
+    },
+    async pin() {
+      this.pinned = await GLOBAL_IPC.invoke(EventCode.PIN);
+    },
+    async toggleMini() {
+      this.mini = await GLOBAL_IPC.invoke(EventCode.MINI);
+      document.body.classList.toggle('mini', this.mini);
+    },
+    async setHideKey(key: string) {
+      this.hideKey = await GLOBAL_IPC.invoke(EventCode.QUICK_HIDE, key);
+      localStorage.setItem('hide-key', this.hideKey);
+      return this.hideKey === key;
     },
     minimize() {
       GLOBAL_IPC.send(EventCode.ASYNC_SET_WINDOW_MINIMIZE);

@@ -1,7 +1,6 @@
 import { nanoid } from 'nanoid';
 import type { BookshelfStoreEntity, TextContentStoreEntity } from '../database/database';
 import type { Chapter as BookChapter } from './book';
-import { DEFAULT_COVER } from '../../assets/cover';
 import { isUndefined } from '../is';
 
 export type Chapter = {
@@ -38,6 +37,7 @@ export abstract class BookParser {
     const intro = isUndefined(options?.intro) ? await this.getIntro() : options.intro;
     const coverImageUrl = isUndefined(options?.coverImageUrl) ? await this.getCoverImageUrl() : options.coverImageUrl;
     const chapters = await this.getChapterList();
+    if (!chapters.length) throw new Error('文件没有可导入的正文，请检查内容和编码');
     const chapterList: BookChapter[] = chapters.map((c, i) => ({
       title: c.title,
       index: i,
@@ -56,11 +56,12 @@ export abstract class BookParser {
       searchIndex: `${bookname} ${author}`,
       lastReadTime: 0,
       wordCount,
+      chapterLengths: chapters.map(c => c.contents.reduce((n, p) => n + p.length, 0)),
       groupId: '',
       sortIndex: timestamp,
       bookname,
       author,
-      coverImageUrl: coverImageUrl || DEFAULT_COVER,
+      coverImageUrl: coverImageUrl || '',
       intro,
       latestChapterTitle: chapterList[chapterList.length - 1]?.title,
       chapterList,

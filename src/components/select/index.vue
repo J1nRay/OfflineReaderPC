@@ -11,7 +11,8 @@ type Option = {
 };
 
 const props = withDefaults(defineProps<{
-  modelValue: T;
+  modelValue?: T;
+  ariaLabel?: string;
   options: Option[];
   placeholder?: string;
   disabled?: boolean;
@@ -37,13 +38,14 @@ const updatePosition = () => {
   const el = triggerEl.value;
   if (!el) return;
   const rect = el.getBoundingClientRect();
-  const gap = 4;
+  const width = Math.min(window.innerWidth - 24, Math.max(rect.width, 168));
+  const gap = 6;
   const spaceBelow = window.innerHeight - rect.bottom - gap - 12;
   const spaceAbove = rect.top - gap - 12;
   const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
   panelStyle.value = {
-    left: `${rect.left}px`,
-    width: `${rect.width}px`,
+    left: `${Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))}px`,
+    width: `${width}px`,
     maxHeight: `${Math.min(280, openUp ? spaceAbove : spaceBelow)}px`,
     ...(openUp
       ? { bottom: `${window.innerHeight - rect.top + gap}px` }
@@ -57,22 +59,29 @@ const onDocumentMouseDown = (e: MouseEvent) => {
   close();
 };
 
+const onScroll = (e: Event) => {
+  if (!panelEl.value?.contains(e.target as Node)) close();
+};
 const close = () => {
   if (!isOpen.value) return;
   isOpen.value = false;
   document.removeEventListener('mousedown', onDocumentMouseDown, true);
   window.removeEventListener('resize', close);
-  window.removeEventListener('scroll', close, true);
+  window.removeEventListener('scroll', onScroll, true);
 };
 
 const open = async () => {
   if (props.disabled || isOpen.value) return;
   isOpen.value = true;
   await nextTick();
+  if (!isOpen.value) return;
   updatePosition();
+  await nextTick();
+  if (!isOpen.value) return;
+  panelEl.value?.querySelector('.is-selected')?.scrollIntoView({block:'nearest'});
   document.addEventListener('mousedown', onDocumentMouseDown, true);
   window.addEventListener('resize', close);
-  window.addEventListener('scroll', close, true);
+  window.addEventListener('scroll', onScroll, true);
 };
 
 const toggle = () => (isOpen.value ? close() : open());
@@ -82,6 +91,34 @@ const select = (option: Option) => {
   emit('update:modelValue', option.value);
   emit('change', option.value);
   close();
+  triggerEl.value?.focus({preventScroll:true});
+};
+
+const navigate = async (e: KeyboardEvent) => {
+  if (e.key === 'Tab') {
+    if (isOpen.value) {
+      triggerEl.value?.focus({preventScroll:true});
+      close();
+    }
+    return;
+  }
+  if (!['ArrowDown','ArrowUp','Escape','Home','End'].includes(e.key)) return;
+  e.preventDefault();
+  if (e.key === 'Escape') {
+    close();
+    triggerEl.value?.focus({preventScroll:true});
+    return;
+  }
+  if (!isOpen.value) await open();
+  const items = Array.from(panelEl.value?.querySelectorAll<HTMLButtonElement>('button:enabled') || []);
+  if (!items.length) return;
+  const i = items.findIndex(el => el === document.activeElement);
+  const selected = items.findIndex(el => el.classList.contains('is-selected'));
+  const last = items.length - 1;
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? last
+    : i < 0 ? Math.max(0, selected) : (i + (e.key === 'ArrowDown' ? 1 : last)) % items.length;
+  items[next].focus({preventScroll:true});
+  items[next].scrollIntoView({block:'nearest'});
 };
 
 onBeforeUnmount(close);
@@ -89,7 +126,7 @@ onBeforeUnmount(close);
 
 <template>
   <div :class="['rc-select', isOpen ? 'is-open' : '', disabled ? 'is-disabled' : '']">
-    <button ref="triggerEl" type="button" class="rc-select-trigger" :disabled="disabled" @click="toggle">
+    <button ref="triggerEl" :aria-label="ariaLabel" :aria-expanded="isOpen" aria-haspopup="listbox" @keydown.stop="navigate" type="button" class="rc-select-trigger" :disabled="disabled" @click="toggle">
       <span v-if="current" class="rc-select-value rc-ellipsis">{{ current.label }}</span>
       <span v-else class="rc-select-placeholder rc-ellipsis">{{ placeholder }}</span>
       <Icon name="down" :size="13" class="rc-select-caret" />
@@ -97,8 +134,8 @@ onBeforeUnmount(close);
 
     <Teleport to="body">
       <Transition name="rc-select-fade">
-        <div v-if="isOpen" ref="panelEl" class="rc-select-panel rc-scrollbar" :style="panelStyle">
-          <button v-for="option in options" :key="option.value" type="button" :class="[
+        <div v-if="isOpen" ref="panelEl" role="listbox" @keydown.stop="navigate" class="rc-select-panel rc-scrollbar" :style="panelStyle">
+          <button v-for="option in options" :key="option.value" type="button" role="option" :aria-selected="option.value === modelValue" :disabled="option.disabled" :title="option.label" :class="[
               'rc-select-option',
               option.value === modelValue ? 'is-selected' : '',
               option.disabled ? 'is-disabled' : ''
@@ -121,6 +158,12 @@ onBeforeUnmount(close);
   position: relative;
   flex: 1;
   min-width: 120px;
+
+  &.compact-select {
+    flex: 0 1 auto;
+    min-width: 92px;
+    max-width: 210px;
+  }
 }
 
 .rc-select-trigger {
@@ -132,7 +175,7 @@ onBeforeUnmount(close);
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--rc-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: var(--rc-panel);
   color: var(--rc-text);
   font-size: 13px;
@@ -159,7 +202,7 @@ onBeforeUnmount(close);
 
 .rc-select.is-open .rc-select-trigger {
   border-color: var(--rc-primary);
-  box-shadow: 0 0 0 2px rgba(30, 120, 235, 0.12);
+  box-shadow: 0 0 0 2px rgba(39, 145, 123, 0.12);
 
   .rc-select-caret {
     transform: rotate(180deg);
@@ -177,11 +220,11 @@ onBeforeUnmount(close);
 .rc-select-panel {
   position: fixed;
   z-index: 2600;
-  padding: 4px;
+  padding: 5px;
   border: 1px solid var(--rc-border);
   border-radius: 8px;
   background-color: var(--rc-panel);
-  box-shadow: var(--rc-shadow);
+  box-shadow: 0 8px 26px rgba(0,0,0,.14);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -193,21 +236,25 @@ onBeforeUnmount(close);
   gap: 8px;
   width: 100%;
   padding: 7px 9px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--rc-text);
   font-size: 13px;
   text-align: left;
   transition: background-color 0.15s ease;
 
-  &:hover,
-  &.is-selected {
+  &:hover:not(:disabled),
+  &:focus-visible {
+    outline: none;
     background-color: var(--rc-hover);
   }
 
   &.is-selected {
     color: var(--rc-primary);
+    background: color-mix(in srgb, var(--rc-primary) 11%, transparent);
     font-weight: 600;
   }
+
+  &:focus-visible { box-shadow: inset 0 0 0 1px var(--rc-primary); }
 
   &.is-disabled {
     opacity: 0.5;

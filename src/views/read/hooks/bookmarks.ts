@@ -45,28 +45,17 @@ export const useBookmarks = () => {
   const detailNote = ref('');
   const detailTime = ref('');
 
-  /* 书签详情弹窗（由正文中双击书签触发） */
-  if (!Object.hasOwn(window, 'showBookmark')) {
-    Object.defineProperty(window, 'showBookmark', {
-      get() {
-        return (bid: string, rid: string) => {
-          const bookmark = bookmarkStore.getBookmarkById(bid);
-          const val = bookmark?.range.find(r => r.id === rid);
-          if (isUndefined(bookmark) || isUndefined(val)) {
-            message.error('无法获取书签');
-            return;
-          }
-          detailTitle.value = val.title;
-          detailNote.value = val.content;
-          detailTime.value = formatDate(val.timestamp, 'yyyy/MM/dd HH:mm');
-          detailVisible.value = true;
-        };
-      },
-      set() {
-        return;
-      }
-    });
-  }
+  const showBookmark = (event: MouseEvent) => {
+    const span = (event.target as HTMLElement).closest<HTMLElement>('.bookmark');
+    if (!span) return;
+    const bookmark = bookmarkStore.getBookmarkById(span.dataset.bid || '');
+    const item = bookmark?.range.find(r => r.id === span.id);
+    if (!item) return;
+    detailTitle.value = item.title;
+    detailNote.value = item.content;
+    detailTime.value = formatDate(item.timestamp, 'yyyy/MM/dd HH:mm');
+    detailVisible.value = true;
+  };
 
   /** 读取选区覆盖的段落节点 */
   const getParagraph = (node: Node): HTMLElement | null => {
@@ -251,39 +240,27 @@ export const useBookmarks = () => {
 
   const addTag = (text: string, index: number) => `<div data-index="${index}">${text}</div>`;
 
+  const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
   const handlerBookmarks = (text: string, index: number, bookmark?: BookmarkStoreEntity) => {
-    if (isUndefined(bookmark)) return addTag(text, index);
-    const ranges = bookmark.range.filter(v => v.index === index);
-    if (ranges.length <= 0) return addTag(text, index);
-    const arr: string[] = [];
-    const sort = ranges.sort((a, b) => a.start - b.start);
-    const handler = (from: number, idx: number) => {
-      if (idx >= sort.length) {
-        const substr = text.slice(from);
-        if (substr.length > 0) arr.push(substr);
-        return;
-      }
-      const { start, end, id } = sort[idx];
-      const substr = text.slice(from, start);
-      if (substr.length > 0) arr.push(substr);
-      arr.push(
-        `<span id="${id}" class="bookmark${(idx + 1) % 2 === 0 ? ' even' : ''}" ondblclick="showBookmark('${bookmark!.id}','${id}')">${text.slice(
-          start,
-          end
-        )}</span>`
-      );
-      handler(end, idx + 1);
-    };
-    handler(0, 0);
-    return addTag(arr.join(''), index);
+    const ranges = bookmark?.range.filter(r => r.index === index).sort((a,b) => a.start - b.start) || [];
+    let html = '', from = 0;
+    for (const [i, r] of ranges.entries()) {
+      if (r.start < from || r.end > text.length || r.end <= r.start) continue;
+      html += escape(text.slice(from, r.start));
+      html += `<span id="${escape(r.id)}" data-bid="${escape(bookmark!.id)}" class="bookmark${i % 2 ? ' even' : ''}">${escape(text.slice(r.start, r.end))}</span>`;
+      from = r.end;
+    }
+    return addTag(html + escape(text.slice(from)), index);
   };
 
   /** 渲染指定章节的正文 HTML（含书签高亮） */
   const renderChapter = (chapter: Chapter, data: TextContent | null) => {
-    if (isNull(data) || data.contents.length <= 1) {
+    if (isNull(data) || data.contents.length === 0) {
       const err = isNull(data) ? ['无法获取章节标题'] : [...data.contents];
       err.push('正文获取失败');
-      return err.map(e => addTag(e, 1)).join('');
+      return err.map(e => addTag(escape(e), 1)).join('');
     }
     const bookmark = bookmarkStore.getBookmarkByChapterUrl(chapter.url);
     return data.contents.map((text, index) => handlerBookmarks(text, index, bookmark)).join('');
@@ -291,7 +268,7 @@ export const useBookmarks = () => {
 
   return {
     options,
-    renderChapter,
+    renderChapter, showBookmark,
     setBookmark,
     promptVisible,
     promptTitle,

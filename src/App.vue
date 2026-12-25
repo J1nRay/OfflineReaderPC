@@ -7,6 +7,7 @@ import { PagePath } from './core/window';
 import { useWindowStore } from './store/window';
 import { useSettingsStore } from './store/settings';
 import { useScrollTopStore } from './store/scrolltop';
+import { useMessage } from './hooks/message';
 import TitleBar from './components/title-bar/index.vue';
 import Message from './components/message/index.vue';
 import BackTop from './components/backtop/index.vue';
@@ -40,6 +41,7 @@ const onMaximize = (_: unknown, is: boolean) => (win.isMaximize = is);
 const onFullScreen = (_: unknown, is: boolean) => (win.isFullScreen = is);
 
 router.afterEach(to => {
+  if (win.mini && to.path !== PagePath.READ) void win.toggleMini();
   win.currentPath = to.path as PagePath | '/settings';
   document.title = `${TITLE_MAP[to.path] || 'OfflineReader'} - OfflineReader`;
   nextTick(() => scrollTopStore.pageScrollTop(<PagePath>to.path));
@@ -47,6 +49,8 @@ router.afterEach(to => {
 
 onMounted(() => {
   settings.setTheme(settings.theme);
+  const key = localStorage.getItem('hide-key');
+  if (key) win.setHideKey(key).then(ok => { if (!ok) useMessage().warning('隐藏快捷键被占用，请在设置中重新选择'); });
   win.setZoomFactor(settings.window.zoomFactor);
   scrollTopStore.mainElement?.addEventListener('scroll', onScroll, { passive: true });
   GLOBAL_IPC.on(EventCode.ASYNC_WINDOW_IS_MAXIMIZE, onMaximize);
@@ -64,7 +68,7 @@ document.title = `${TITLE_MAP[route.path] || 'OfflineReader'} - OfflineReader`;
 </script>
 
 <template>
-  <div id="app" class="rc-scrollbar">
+  <div class="app-shell rc-scrollbar">
     <TitleBar />
     <div id="main">
       <router-view v-slot="{ Component }">
@@ -77,7 +81,10 @@ document.title = `${TITLE_MAP[route.path] || 'OfflineReader'} - OfflineReader`;
 </template>
 
 <style scoped lang="scss">
-#app {
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   position: relative;
 }
 </style>

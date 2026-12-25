@@ -9,7 +9,7 @@ import Icon from '../../../components/icon/index.vue';
 import type { BookmarkRange, BookmarkStoreEntity } from '../../../core/database/database';
 
 const props = defineProps<{ visible: boolean; detailUrl: string }>();
-const emit = defineEmits<{ (e: 'update:visible', value: boolean): void }>();
+const emit = defineEmits<{ (e: 'locate', p: {index:number; paragraph:number; offset:number; inset:number}):void; (e: 'jump'): void; (e: 'update:visible', value: boolean): void }>();
 
 const message = useMessage();
 const bookmarkStore = useBookmarkStore();
@@ -50,6 +50,8 @@ const jump = async (bookmark: BookmarkStoreEntity, range: BookmarkRange) => {
       message.warning('书签所在章节不存在');
       return;
     }
+    emit('jump');
+    close();
     if (index !== textContentStore.currentChapter?.index) {
       await textContentStore.goToChapter(index);
       await nextTick();
@@ -60,7 +62,8 @@ const jump = async (bookmark: BookmarkStoreEntity, range: BookmarkRange) => {
       message.warning('无法定位书签，章节内容可能已更新');
       return;
     }
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (el.closest('.spread')) emit('locate', { index, paragraph: range.index, offset: range.start, inset: 0 });
+    else el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   } catch (e: any) {
     message.error(e?.message || String(e));
     GLOBAL_LOG.error('bookmark jump', e);

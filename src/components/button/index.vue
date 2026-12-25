@@ -105,7 +105,7 @@ const cls = computed(() =>
   &.rc-btn-active:not(.rc-btn-primary) {
     border-color: var(--rc-primary);
     color: var(--rc-primary);
-    background-color: rgba(30, 120, 235, 0.08);
+    background-color: rgba(39, 145, 123, 0.08);
   }
 }
 </style>

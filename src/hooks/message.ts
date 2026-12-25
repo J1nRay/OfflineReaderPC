@@ -8,6 +8,7 @@ let uid = 0;
 
 const push = (type: MessageType, text: string, duration = 3000) => {
   const id = ++uid;
+  if (type === 'success') state.messages = state.messages.filter(item => item.type !== 'success');
   state.messages.push({ id, type, text });
   setTimeout(() => {
     const i = state.messages.findIndex(m => m.id === id);
@@ -18,7 +19,7 @@ const push = (type: MessageType, text: string, duration = 3000) => {
 
 /** 全局消息提示 */
 export const useMessage = () => ({
-  success: (text: string) => push('success', text),
+  success: (text: string) => push('success', text, 1550),
   warning: (text: string) => push('warning', text),
   error: (text: string) => push('error', text),
   info: (text: string) => push('info', text)

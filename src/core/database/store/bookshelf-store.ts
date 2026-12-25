@@ -13,26 +13,17 @@ export class BookshelfStoreDatabase extends BaseStoreDatabase<BookshelfStoreEnti
     super.getAll().then(res => {
       if (isNull(res) || res.length <= 0) return;
       this.backfillWordCount(res);
-      res.forEach(entity => {
-        store._books.set(entity.id, {
-          id: entity.id,
-          pid: entity.pid,
-          detailPageUrl: entity.detailPageUrl,
-          bookname: entity.bookname,
-          author: entity.author,
-          coverImageUrl: entity.coverImageUrl,
-          latestChapterTitle: entity.latestChapterTitle,
-          searchIndex: entity.searchIndex,
-          readIndex: entity.readIndex,
-          readChapterTitle: entity.chapterList[entity.readIndex]?.title,
-          lastReadTime: entity.lastReadTime || 0,
-          chapterCount: entity.chapterList?.length || 0,
-          wordCount: entity.wordCount || 0,
-          groupId: entity.groupId || '',
-          sortIndex: entity.sortIndex || entity.timestamp,
-          timestamp: entity.timestamp
-        });
-      });
+      for (const entity of res) {
+        const saved = JSON.parse(localStorage.getItem('reader-position:' + entity.detailPageUrl) || 'null');
+        if (saved?.time > entity.lastReadTime && entity.chapterList[saved.index]) {
+          entity.anchor = saved;
+          entity.readPercent = saved.percent;
+          entity.readIndex = saved.index;
+          entity.lastReadTime = saved.time;
+          void super.put(entity);
+        }
+        store.cache(entity);
+      }
     }).catch((e: any) => {
       GLOBAL_LOG.error(this.tag, 'read', e);
     });

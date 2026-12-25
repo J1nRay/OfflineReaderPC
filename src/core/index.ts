@@ -42,7 +42,7 @@ export class Core {
     }
     await Core.initDatabase().catch((e: any) => errors.push(e));
     Core.setValue(window, 'METADATA', {
-      version: '1.0.0',
+      version: '1.9.0',
       branch: 'main',
       commit: '-',
       date: new Date().toISOString(),

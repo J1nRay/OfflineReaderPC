@@ -31,6 +31,18 @@ export type ReadBackground = {
 
 /** 内置阅读配色 */
 export class DefaultReadColor {
+  static readonly PAPER: ReadBackground = {
+    id: 'paper', name: '宣纸', backgroundColor: '#F6F2E8', textColor: '#38362F',
+    bookmarkColor: { odd: '#9D4A25', even: '#17655B' }, readAloudColor: '#17655B'
+  };
+  static readonly DUSK: ReadBackground = {
+    id: 'dusk', name: '暮色', backgroundColor: '#202633', textColor: '#CDD5E2',
+    bookmarkColor: { odd: '#F1BC82', even: '#84C5C0' }, readAloudColor: '#84C5C0'
+  };
+  static readonly OLED: ReadBackground = {
+    id: 'oled', name: '纯黑', backgroundColor: '#000000', textColor: '#BFBFBF',
+    bookmarkColor: { odd: '#F1BC82', even: '#84C5C0' }, readAloudColor: '#84C5C0'
+  };
   static readonly GREEN_QINGCAO: ReadBackground = {
     id: 'VzeCYARdfw_V4STDOPqaN',
     name: '青草绿',

@@ -47,8 +47,7 @@ export const LINE_SPLIT_RULE: TxtParseRule = {
 
 type WorkerPayload =
   | { action: 'exec'; source: string; flags: string; content: string }
-  | { action: 'match-all'; source: string; flags: string; content: string }
-  | { action: 'chapters'; content: string; maxLines: number; chapterTitleList: string[] };
+  | { action: 'chapters'; content: string; maxLines: number; source: string; flags: string; preview: boolean };
 
 export class TxtParser extends BookParser {
   private content: string;
@@ -125,26 +124,24 @@ export class TxtParser extends BookParser {
     return Promise.resolve(undefined);
   }
 
-  public getChapterTitleList(): Promise<string[]> {
-    if (!this.rule.chapterList) return Promise.resolve([]);
-    if (this.rule.chapterList.id === LINE_SPLIT_RULE.id) return Promise.resolve([LINE_SPLIT_RULE.id]);
-    return this.runWorker<string[]>({
-      action: 'match-all',
-      source: this.rule.chapterList.value,
-      flags: this.flags(this.rule.chapterList),
-      content: this.content
-    });
-  }
-
-  public async getChapterList(): Promise<Chapter[]> {
-    const { txtParse } = useSettingsStore();
-    const chapterTitleList = await this.getChapterTitleList();
-    return this.runWorker<Chapter[]>({
+  private chapterRequest(preview: boolean): WorkerPayload {
+    const rule = this.rule.chapterList;
+    return {
       action: 'chapters',
       content: this.content,
-      maxLines: txtParse.maxLines,
-      chapterTitleList
-    });
+      maxLines: useSettingsStore().txtParse.maxLines,
+      source: rule && rule.id !== LINE_SPLIT_RULE.id ? rule.value : '',
+      flags: rule ? this.flags(rule) : '',
+      preview
+    };
+  }
+
+  public getChapterTitleList() {
+    return this.runWorker<string[]>(this.chapterRequest(true));
+  }
+
+  public getChapterList() {
+    return this.runWorker<Chapter[]>(this.chapterRequest(false));
   }
 
   public get encoding(): string {

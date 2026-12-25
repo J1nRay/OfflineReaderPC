@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import HelpGuide from '../HelpGuide.vue';
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import { useWindowStore } from '../../store/window';
@@ -6,6 +7,7 @@ import { PagePath } from '../../core/window';
 import Icon from '../icon/index.vue';
 
 const router = useRouter();
+const desktop = useWindowStore();
 const { isMaximize, isFullScreen, currentPath } = storeToRefs(useWindowStore());
 const { minimize, maximizeOrRestore, close, setFullScreen } = useWindowStore();
 
@@ -20,10 +22,10 @@ const go = (path: string) => router.push(path);
 
 <template>
   <header class="rc-title-bar rc-drag-region">
-    <div class="rc-title-bar-logo rc-no-drag">
-      <Icon name="book-open" :size="20" />
+    <button class="rc-title-bar-logo rc-no-drag" title="返回书架" @click="go(PagePath.BOOKSHELF)">
+      <img src="/icons/mark.png" width="30" height="30" alt="" />
       <span class="rc-title-bar-name">OfflineReader</span>
-    </div>
+    </button>
 
     <nav class="rc-title-bar-nav rc-no-drag">
       <button
@@ -35,10 +37,17 @@ const go = (path: string) => router.push(path);
         <Icon :name="nav.icon" :size="15" />
         <span>{{ nav.label }}</span>
       </button>
+      <HelpGuide />
     </nav>
 
     <div class="rc-title-bar-actions rc-no-drag">
-      <button class="rc-win-btn" title="全屏" @click="setFullScreen(!isFullScreen)">
+      <button class="rc-win-btn pin" :class="{pinned: desktop.pinned}" :title="desktop.pinned ? '取消置顶' : '窗口置顶'" @click="desktop.pin()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12M8 3v7l-3 4v1h14v-1l-3-4V3M12 15v7"/></svg>
+      </button>
+      <button v-if="desktop.isReadPage || desktop.mini" class="rc-win-btn" title="切换小窗" @click="desktop.toggleMini()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="10" width="8" height="7" fill="currentColor"/></svg>
+      </button>
+      <button class="rc-win-btn" title="全屏"  @click="setFullScreen(!isFullScreen)">
         <Icon :name="isFullScreen ? 'compress' : 'fullscreen'" :size="15" />
       </button>
       <button class="rc-win-btn" title="最小化" @click="minimize">
@@ -101,8 +110,9 @@ const go = (path: string) => router.push(path);
     color: var(--rc-text);
   }
   &.active {
-    background-color: var(--rc-primary);
-    color: #fff;
+    background-color: var(--rc-hover);
+    color: var(--rc-text);
+    font-weight: 600;
   }
 }
 
@@ -126,6 +136,7 @@ const go = (path: string) => router.push(path);
     background-color: var(--rc-hover);
     color: var(--rc-text);
   }
+  &.pinned { background: var(--rc-hover); color: var(--rc-primary); }
   &.close:hover {
     background-color: var(--rc-danger);
     color: #fff;

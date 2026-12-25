@@ -5,10 +5,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { PagePath } from '../../core/window';
 import { useDetailStore } from '../../store/detail';
 import { useBookshelfStore } from '../../store/bookshelf';
-import { useBookmarkStore } from '../../store/bookmark';
+
 import { useDefaultPagination } from '../../hooks/default-pagination';
 import { useMessage } from '../../hooks/message';
-import { DEFAULT_COVER } from '../../assets/cover';
+import { bookCover } from '../../assets/cover';
 import Icon from '../../components/icon/index.vue';
 import RcButton from '../../components/button/index.vue';
 import SearchInput from '../../components/search-input/index.vue';
@@ -20,7 +20,7 @@ const router = useRouter();
 const message = useMessage();
 const detail = useDetailStore();
 const bookshelf = useBookshelfStore();
-const { removeBookmarksByDetailUrl } = useBookmarkStore();
+
 
 const pid = String(route.query.pid || '');
 const detailUrl = String(route.query.detailUrl || '');
@@ -68,13 +68,8 @@ const startRead = (index?: number) => {
 const delVisible = ref(false);
 const confirmDelete = async () => {
   delVisible.value = false;
-  await Promise.all([
-    GLOBAL_DB.store.textContentStore.removeByPidAndDetailUrl(pid, detailUrl),
-    removeBookmarksByDetailUrl(detailUrl)
-  ]);
-  const entity = await bookshelf.getBookshelfEntity(pid, detailUrl);
-  if (!entity) return;
-  await bookshelf.removeByPidAndDetailUrl(pid, detailUrl);
+  if (!detailResult.value) return;
+  await bookshelf.updateFields(detailResult.value.id, { deletedAt: Date.now() });
   message.success('已移出书架');
   router.push(PagePath.BOOKSHELF);
 };
@@ -91,7 +86,7 @@ const confirmDelete = async () => {
 
     <div v-if="detailResult" class="detail-header">
       <div class="detail-cover">
-        <img :src="detailResult.coverImageUrl || DEFAULT_COVER" :alt="detailResult.bookname" />
+        <img :src="bookCover(detailResult)" :alt="detailResult.bookname" />
       </div>
       <div class="detail-meta">
         <h2 class="detail-name">{{ detailResult.bookname }}</h2>
@@ -138,7 +133,7 @@ const confirmDelete = async () => {
     </div>
 
     <Dialog v-model="delVisible" title="移出书架" width="360px" confirm-text="移出" @confirm="confirmDelete">
-      确定要移出《{{ detailResult?.bookname }}》吗？该书籍的正文与书签也会被一并删除。
+      确定要移出《{{ detailResult?.bookname }}》吗？正文与书签将保留，可在回收站还原。
     </Dialog>
 
     <div v-if="isLoading" class="detail-loading">
@@ -258,7 +253,7 @@ const confirmDelete = async () => {
     color: var(--rc-primary);
   }
   &.active {
-    background-color: rgba(30, 120, 235, 0.1);
+    background-color: rgba(39, 145, 123, 0.1);
     color: var(--rc-primary);
   }
 

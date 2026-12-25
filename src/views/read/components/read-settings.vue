@@ -1,5 +1,7 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { shortcutLabel } from '../../../hooks/shortcut-key';
+import RcSelect from "../../../components/select/index.vue";
+import { computed, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSettingsStore } from '../../../store/settings';
 import { Font } from '../../../core/font';
@@ -7,7 +9,7 @@ import { DefaultReadColor } from '../../../core/window/default-read-style';
 import Icon from '../../../components/icon/index.vue';
 import NumberStepper from '../../../components/number-stepper/index.vue';
 
-defineProps<{ visible: boolean }>();
+const props = defineProps<{ visible: boolean }>();
 const emit = defineEmits<{ (e: 'update:visible', value: boolean): void }>();
 
 const settings = useSettingsStore();
@@ -17,6 +19,13 @@ const colors = DefaultReadColor.getAll();
 const fonts = Font.all;
 
 const close = () => emit('update:visible', false);
+const closeOutside = (event: Event) => {
+  if (!props.visible || !(event.target instanceof Element)) return;
+  // 字体下拉列表挂载在 body 下。
+  if (!event.target.closest('.read-settings, .settings-trigger, .rc-select-panel')) close();
+};
+onMounted(() => document.addEventListener('click', closeOutside, true));
+onUnmounted(() => document.removeEventListener('click', closeOutside, true));
 const setColor = (id: string) => settings.setDefaultReadColorById(id);
 const setFont = (id: string) => {
   const font = Font.get(id);
@@ -47,15 +56,17 @@ const widthPercent = computed({
       <div class="read-settings-body rc-scrollbar">
         <section class="rs-section">
           <p class="rs-title">字体</p>
-          <select class="rc-select-control rs-font-select" :value="currentFontId" @change="setFont(($event.target as HTMLSelectElement).value)">
-            <option v-for="f in fonts" :key="f.id" :value="f.id">{{ f.fullName }}</option>
-          </select>
+          <RcSelect class="rs-font-select" :model-value="currentFontId" @change="setFont" :options="fonts.map(f => ({value:f.id,label:f.fullName}))" />
         </section>
 
         <section class="rs-section">
           <div class="rs-row">
             <span class="rc-label">字体大小</span>
             <NumberStepper v-model="readStyle.fontSize" :min="12" :max="34" :step="0.5" :precision="1" unit="px" />
+          </div>
+          <div class="rs-row">
+            <span class="rc-label">首行缩进</span>
+            <NumberStepper v-model="options.indent" :min="0" :max="4" :step="1" unit="字" />
           </div>
           <div class="rs-row">
             <span class="rc-label">行间距</span>
@@ -149,7 +160,7 @@ const widthPercent = computed({
         <section class="rs-section">
           <p class="rs-title">快捷键</p>
           <ul class="rs-keys">
-            <li><kbd>←</kbd> / <kbd>→</kbd> 上一章 / 下一章</li>
+            <li><kbd>{{ shortcutLabel(options.shortcuts.ArrowLeft) }}</kbd> / <kbd>{{ shortcutLabel(options.shortcuts.ArrowRight) }}</kbd> 上一章 / 下一章</li>
             <li><kbd>↑</kbd> / <kbd>↓</kbd> 向上 / 向下滚动</li>
             <li><kbd>Space</kbd> 下一页</li>
             <li><kbd>Esc</kbd> 关闭本面板</li>
@@ -254,7 +265,7 @@ const widthPercent = computed({
   &.active {
     border-color: var(--rc-primary);
     color: var(--rc-primary);
-    background-color: rgba(30, 120, 235, 0.08);
+    background-color: rgba(39, 145, 123, 0.08);
   }
 }
 

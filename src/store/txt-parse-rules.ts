@@ -9,7 +9,7 @@ const DEFAULT_RULES: TxtParseRule[] = [
     id: 'builtin-chapter',
     name: '内置',
     type: TxtParserType.CHAPTER_LIST,
-    value: '(?<=[　\\s])(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\\s{0,4}[\\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\\s{0,4}(?:章|节(?!课)|卷|集(?![合和]))).{0,30}$',
+    value: '^[　 \\t]*(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\\s{0,4}[\\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\\s{0,4}(?:章|节(?!课)|卷|集(?![合和]))).{0,30}$',
     flags: [Pattern.IGNORE_CASE, Pattern.MULTI_LINE, Pattern.GLOBAL],
     example: '第一章 标题',
     builtIn: true
@@ -28,7 +28,7 @@ const DEFAULT_RULES: TxtParseRule[] = [
     id: 'num-chapter-list-rule',
     name: '数字编号章节',
     type: TxtParserType.CHAPTER_LIST,
-    value: '(?<=[　\\s])\\d{1,4}[.、．]\\s*.{0,40}$',
+    value: '^[　 \\t]*\\d{1,4}[.、．]\\s*.{0,40}$',
     flags: [Pattern.IGNORE_CASE, Pattern.MULTI_LINE, Pattern.GLOBAL],
     example: '1. 第一章标题',
     builtIn: true
@@ -71,16 +71,36 @@ const DEFAULT_RULES: TxtParseRule[] = [
   }
 ];
 
+const orderKey = 'txt-rule-order';
+function readOrder(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(orderKey) || '[]');
+    return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
 export const useTxtParseRuleStore = defineStore('TxtParseRule', {
   state: () => ({
-    _rules: [] as TxtParseRule[]
+    _rules: [] as TxtParseRule[],
+    order: readOrder()
   }),
   getters: {
     rules(): TxtParseRule[] {
-      return [...DEFAULT_RULES, ...this._rules];
+      const ranks = new Map(this.order.map((id, i) => [id, i]));
+      const rank = (rule: TxtParseRule) => ranks.get(rule.id) ?? Infinity;
+      return [...DEFAULT_RULES, ...this._rules].sort((a,b) => rank(a) - rank(b));
     }
   },
   actions: {
+    move(rule: TxtParseRule, offset: number) {
+      const list = this.rules.filter(r => r.type === rule.type);
+      const i = list.findIndex(r => r.id === rule.id);
+      if (i < 0 || !list[i + offset]) return;
+      list.splice(i + offset, 0, ...list.splice(i, 1));
+      const ids = [...list, ...this.rules.filter(r => r.type !== rule.type)].map(r => r.id);
+      localStorage.setItem(orderKey, JSON.stringify(ids));
+      this.order = ids;
+    },
     async remove(id: string): Promise<void> {
       try {
         const i = this._rules.findIndex(v => v.id === id);

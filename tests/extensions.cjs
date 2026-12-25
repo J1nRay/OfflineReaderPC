@@ -1,0 +1,153 @@
+const {app, dialog} = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const {zipSync,strToU8} = require('fflate');
+const dir = fs.mkdtempSync(path.resolve(__dirname,'../release/ext-'));
+const log = s => fs.appendFileSync(path.join(dir,'checks.txt'), String(s)+'\n');
+app.setPath('userData',dir);
+const folder = path.join(dir,'books');
+const sub = path.join(folder,'sub');
+fs.mkdirSync(sub, {recursive:true});
+const file = path.join(sub,'summer.txt');
+const source = '第一章 夏天\n风吹过山野。';
+fs.writeFileSync(file,source);
+dialog.showOpenDialog = async () => ({canceled:false,filePaths:[folder]});
+const zip = {
+  mimetype:'application/epub+zip',
+  'META-INF/container.xml':'<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>',
+  'OEBPS/book.opf':'<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>海边的清晨</dc:title><dc:creator>测试作者</dc:creator></metadata><manifest><item id="two" href="end.xhtml"/><item id="one" href="text/first%20page.xhtml"/><item id="toc" href="nav.xhtml" properties="nav"/><item id="cover" properties="cover-image" href="cover.png" media-type="image/png"/></manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>',
+  'OEBPS/nav.xhtml':'<html><body><nav><a href="text/first%20page.xhtml#chapter">第一章 潮声</a><a href="end.xhtml">第二章 夕阳</a></nav></body></html>',
+  'OEBPS/text/first page.xhtml':'<html xmlns="http://www.w3.org/1999/xhtml"><body><script>不可见脚本</script><h1>第一章 潮声</h1>' + Array.from({length:60},(_,i)=>'<p>（'+(i+1)+'）微光越过山脊，洒在远处的海面上。清晨的第一艘小船沿着防波堤，缓慢地驶向海湾深处。</p>').join('')+'</body></html>',
+  'OEBPS/end.xhtml':'<html><body><p>海上的日落。</p></body></html>'
+};
+const data = Object.fromEntries(Object.entries(zip).map(([k,v])=>[k,strToU8(v)]));
+data['OEBPS/cover.png']=new Uint8Array(fs.readFileSync(path.resolve(__dirname,'../public/icons/mark.png')));
+fs.writeFileSync(path.join(folder,'test.epub'),zipSync(data));
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+setTimeout(()=>{log('timeout');app.exit(2)},75000);
+app.on('browser-window-created',(_,w)=>{
+  const c=w.webContents;
+  c.setBackgroundThrottling(false);
+  const run=s=>c.executeJavaScript(s);
+  const click=async sel=>{await run(`document.querySelector(${JSON.stringify(sel)}).click()`);await sleep(450)};
+  const label=async text=>{await run(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()===${JSON.stringify(text)}).click()`);await sleep(450)};
+  const key=async key=>{await run(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'${key}'}))`);await sleep(430)};
+  const snap=async name=>fs.writeFileSync(path.join(dir,name+'.png'),(await c.capturePage()).toPNG());
+  const check=async (expr,title)=>{assert.ok(await run(expr),title);log('OK '+title)};
+  const turnCount = () => run("document.querySelector('.turners small').innerText");
+  c.on('console-message',(_,level,msg)=>{if(level>=2)log(msg.slice(0,300))});
+  c.once('did-finish-load',async()=>{
+    try {
+      await sleep(1000);
+      await label('关联文件夹');
+      await sleep(1500);
+      log(await run('document.body.innerText.slice(-300)'));
+      await check("document.querySelectorAll('.import-item').length===2 && document.body.innerText.includes('第一章 潮声')",'mixed folder and EPUB nav');
+      await click('.rc-dialog-footer .rc-btn-primary');
+      await check("document.querySelectorAll('.book-card').length===2 && document.body.innerText.includes('测试作者')",'EPUB metadata');
+      await check("document.querySelector('.book-cover img[src^=\"data:image/png\"]')?.naturalWidth > 0",'cover');
+      await label('增量扫描');
+      await sleep(500);
+      await check("!document.querySelector('.import-list')",'skip unchanged');
+      await run("Array.from(document.querySelectorAll('.book-card')).find(el=>el.innerText.includes('summer')).querySelector('.danger').click()");
+      await sleep(350);
+      await label('移入回收站');
+      await label('增量扫描');
+      await sleep(800);
+      await check("document.body.innerText.includes('还原原书')",'scan recycled file');
+      await label('还原原书');
+      await check("document.querySelectorAll('.book-card').length===2 && !document.querySelector('.import-list')",'recover without duplicate');
+      fs.writeFileSync(file, source+'\n第二章 树影\n阳光照在枝头。');
+      await label('增量扫描');
+      await sleep(750);
+      await check("document.querySelectorAll('.import-item').length===1 && document.body.innerText.includes('第二章 树影')",'changed file only');
+      await check("document.body.innerText.includes('可追加 1 章')",'append preview');
+      await label('取消');
+      fs.writeFileSync(file,'第一章 夏天\n旧段落被修改。');
+      fs.writeFileSync(path.join(folder,'new.txt'),'第一章 风景\n新书内容');
+      await label('增量扫描');
+      await sleep(1200);
+      await check("document.body.innerText.includes('旧正文或目录有变化') && document.body.innerText.includes('新书 ·')",'changed vs new');
+      await snap('scan');
+      await label('取消');
+      await run("Array.from(document.querySelectorAll('.book-card')).find(el=>el.innerText.includes('海边的清晨')).querySelector('.start').click()");
+      await sleep(750);
+      await check("document.querySelector('#text-content').innerText.includes('潮声') && !document.querySelector('#text-content').innerText.includes('不可见脚本')",'spine and plain text');
+      await key('F7');
+      await snap('spread');
+      const first = await turnCount();
+      log(first);
+      await key('ArrowRight');
+      const second = await turnCount();
+      assert.ok(second.startsWith('2 /'), second);
+      await snap('second');
+      await label('书架');
+      await click('.resume');
+      assert.equal(await turnCount(),second);
+      log('OK spread resume');
+      await key('ArrowLeft');
+      assert.equal(await turnCount(),first);
+      await click('[title^="下一章"]');
+      await check("document.querySelector('#text-content').innerText.includes('海上的日落')",'next chapter');
+      await key('PageUp');
+      const last = await turnCount();
+      assert.equal(last.split(' ')[0],last.split(' ')[2]);
+      await key('PageDown');
+      await check("document.querySelector('#text-content').innerText.includes('海上的日落')",'spread crosses chapter');
+      await key('F7');
+      await key('F6');
+      await sleep(2800);
+      await snap('voice');
+      await check("document.querySelectorAll('.speech-panel .rc-select-value').length>0",'local voice IPC');
+      await key('Escape');
+      await label('设置');
+      await label('立即备份');
+      await sleep(650);
+      const backups=path.join(dir,'auto-backups');
+      const saved=fs.readdirSync(backups).filter(n=>n.endsWith('.json'));
+      assert.ok(saved.length);
+      const archive=JSON.parse(fs.readFileSync(path.join(backups,saved.at(-1)),'utf8'));
+      assert.equal(archive.books.length,2);
+      assert.equal(archive.chapters.length,3);
+      log('OK backup');
+      await run("document.querySelector('.schedule').scrollIntoView({block:'center'})");
+      await sleep(500);
+      await snap('settings');
+      await label('书架');
+      await click('.resume');
+      await click('[title^="全书搜索"]');
+      await run("const box=document.querySelector('aside input');box.value='山脊';box.dispatchEvent(new Event('input'));box.form.requestSubmit()");
+      await sleep(600);
+      for(const n of [10,20,30]){
+        const top=await run("document.querySelector('.results').scrollTop=500;document.querySelector('.results').scrollTop");
+        await sleep(120);
+        await click('.results button:nth-child('+n+')');
+        await click('[title^="全书搜索"]');
+        assert.equal(await run("document.querySelector('.results').scrollTop"),top);
+      }
+      log('OK search list position');
+      await key('Escape');
+      await click('[title="阅读设置"]');
+      await click('.read-settings-body .rc-stepper button:last-child');
+      await check("!!document.querySelector('.read-settings')",'settings internal click');
+      await click('#text-content');
+      await check("!document.querySelector('.read-settings')",'settings outside click');
+      await key('F7');
+      const visible="(()=>{const line=document.querySelector('.chapter-block [data-index=\"30\"]');const box=document.querySelector('#text-content').getBoundingClientRect();return [...line.getClientRects()].some(r=>r.left<box.right && r.right>box.left && r.top<box.bottom && r.bottom>box.top)})()";
+      await check(visible,'resize and spread retain paragraph');
+      const loaded = new Promise(resolve=>c.once('did-finish-load',resolve));
+      c.reload();
+      await loaded;
+      await sleep(1500);
+      await check(visible,'reloaded paragraph');
+      app.exit(0);
+    } catch(e) {
+      log(e.stack);
+      log(await run('document.body.innerText.slice(0,480)'));
+      await snap('error');
+      app.exit(1);
+    }
+  });
+});
+require('../release/win-unpacked/resources/app.asar/dist-electron/main.js');

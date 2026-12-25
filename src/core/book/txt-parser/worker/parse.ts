@@ -1,26 +1,3 @@
-/**
- * TXT 解析 Worker：
- *  - exec：单次正则匹配（保留捕获组，用于书名/作者/简介）
- *  - match-all：全局正则匹配（用于提取全部章节标题）
- *  - chapters：按章节标题切分正文；无标题时按最大行数切分
- */
-const escapeRegExp = (str: string) => {
-  return str
-    .replaceAll('\\', '\\\\')
-    .replaceAll('^', '\\^')
-    .replaceAll('$', '\\$')
-    .replaceAll('*', '\\*')
-    .replaceAll('+', '\\+')
-    .replaceAll('?', '\\?')
-    .replaceAll('.', '\\.')
-    .replaceAll('|', '\\|')
-    .replaceAll('{', '\\{')
-    .replaceAll('}', '\\}')
-    .replaceAll('(', '\\(')
-    .replaceAll(')', '\\)')
-    .replaceAll('-', '\\-');
-};
-
 const chunkArray = <T,>(array: T[], size = 1): T[][] => {
   size = Math.max(Math.ceil(Number(size)), 1);
   const length = array.length;
@@ -43,51 +20,37 @@ self.onmessage = e => {
       self.postMessage({ result: m ? Array.from(m) : null });
       return;
     }
-    if (action === 'match-all') {
-      const { source, flags, content } = e.data;
-      self.postMessage({ result: content.match(new RegExp(source, flags)) || [] });
-      return;
-    }
     if (action === 'chapters') {
-      let content: string = e.data.content.replaceAll('\r', '');
-      const maxLines: number = e.data.maxLines || 300;
-      const chapterTitleList: string[] = e.data.chapterTitleList;
-      const arr: { title: string; contents: string[] }[] = [];
-      let count = 1;
-      // 未匹配到章节目录，以最大行数分割
-      if (chapterTitleList.length === 1 && chapterTitleList[0] === 'line-split') {
-        const contents = content.split('\n').map(c => c.trim()).filter(c => c);
-        for (const item of chunkArray(contents, maxLines)) {
-          arr.push({ title: `第${count++}章`, contents: item });
-        }
-      } else {
-        for (let i = 0; i < chapterTitleList.length; i++) {
-          let start;
-          const startRegExp = new RegExp(`(${escapeRegExp(chapterTitleList[i].trim())}.*)\n`, 'gm');
-          const startExec = startRegExp.exec(content);
-          start = startExec ? startExec[1].length + startExec.index : -1;
-          let end: number | undefined;
-          if (i + 1 === chapterTitleList.length) {
-            end = undefined;
-          } else {
-            const nextRegExp = new RegExp(`${escapeRegExp(chapterTitleList[i + 1].trim())}.*\n`, 'gm');
-            const e2 = content.search(nextRegExp);
-            end = e2 >= 0 ? e2 : undefined;
-          }
-          const contents = content.substring(start, end).split('\n').map(c => c.trim()).filter(c => c);
-          content = content.slice(start);
-          if (contents.length > maxLines) {
-            const chunks = chunkArray(contents, maxLines);
-            for (let j = 0; j < chunks.length; j++) {
-              const title = j === 0 && chapterTitleList[i].trim() ? chapterTitleList[i].trim() : `第${arr.length + 1}章`;
-              arr.push({ title, contents: chunks[j] });
-            }
-          } else {
-            arr.push({ title: chapterTitleList[i].trim(), contents });
-          }
+      const { source, flags, maxLines, preview } = e.data;
+      const content: string = e.data.content;
+      const chapters: { title: string; contents: string[] }[] = [];
+      const append = (title: string, body: string) => {
+        const lines = body.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+        const parts = chunkArray(lines, maxLines || 300);
+        if (!parts.length && title) parts.push([]);
+        parts.forEach((part, i) => chapters.push({
+          title: title && !i ? title : '第' + (chapters.length + 1) + '章',
+          contents: preview ? [] : part
+        }));
+      };
+
+      // 按匹配位置截取，避免同名章节、方括号或正文中出现章名时切错位置。
+      let start = 0;
+      let title = '';
+      if (source) {
+        const regex = new RegExp(source, flags.includes('g') ? flags : flags + 'g');
+        for (const match of content.matchAll(regex)) {
+          const heading = match[0].trim();
+          if (!heading) continue;
+          const offset = match.index!;
+          if (title || content.slice(start, offset).trim()) append(title || '前言', content.slice(start, offset));
+          title = heading;
+          const end = offset + match[0].length;
+          start = end + (/^[= \t　]*(?:\r\n?|\n|$)/.exec(content.slice(end))?.[0].length || 0);
         }
       }
-      self.postMessage({ result: arr });
+      append(title, content.slice(start));
+      self.postMessage({ result: preview ? chapters.map(c => c.title) : chapters });
       return;
     }
     throw new Error('unknown action');
