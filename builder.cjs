@@ -21,6 +21,8 @@ const archive = path.join(cache, `electron-v${require('electron/package.json').v
     return;
   }
   await builder.build({
+    // Only scripts/release.mjs may upload the complete, signed set of artifacts.
+    publish: 'never',
     targets: Platform.WINDOWS.createTarget(['nsis'], arch === 'ia32' ? builder.Arch.ia32 : builder.Arch.x64),
     config: {
       electronDist: process.env.READER_ELECTRON_DIST || (fs.existsSync(archive) ? cache : undefined),
