@@ -1,8 +1,62 @@
+<a href="https://j1nray.github.io/OfflineReaderPC/"><img src="website/assets/cover.svg" alt="走进深夜图书馆，打开 OfflineReader 互动手册" width="100%"></a>
+
 # OfflineReader
 
 一款基于 **Electron + Vue 3** 的 Windows 桌面离线阅读器，支持本地 TXT 和 EPUB 文件。无书城、无广告，阅读可离线使用。检查和下载更新需要联网。
 
 > 当前版本：`2.0.0` ｜ 作者：JinRay ｜ 许可证：MIT
+
+**[下载 Windows 版](https://github.com/J1nRay/OfflineReaderPC/releases/latest)**　·　[走进深夜图书馆](https://j1nray.github.io/OfflineReaderPC/)　·　[应用更新](#应用更新)　·　[快速上手](#快速上手)　·　[功能特性](#功能特性)　·　[开发与打包](#快速开始)　·　[常见问题](#常见问题)
+
+<p align="center"><strong>夜班馆员留下了三枚藏书印</strong><br><sub>点亮下方三幅小画，集齐后点票面领取藏书票。　<a href="#user-content-night-0">重来</a></sub></p>
+
+<!-- stamps -->
+<pre><span id="user-content-night-0">&emsp;<a href="#user-content-night-1"><img width="33.33%" align="top" alt="收集灯火印" src="website/assets/lamp0.svg"></a><a href="#user-content-night-2"><img width="33.33%" align="top" alt="收集猫爪印" src="website/assets/cat0.svg"></a><a href="#user-content-night-4"><img width="33.33%" align="top" alt="收集书页印" src="website/assets/book0.svg"></a>&emsp;</span> <span id="user-content-night-1">&emsp;<a href="#user-content-night-0"><img width="33.33%" align="top" alt="撤下灯火印" src="website/assets/lamp1.svg"></a><a href="#user-content-night-3"><img width="33.33%" align="top" alt="收集猫爪印" src="website/assets/cat0.svg"></a><a href="#user-content-night-5"><img width="33.33%" align="top" alt="收集书页印" src="website/assets/book0.svg"></a>&emsp;</span> <span id="user-content-night-2">&emsp;<a href="#user-content-night-3"><img width="33.33%" align="top" alt="收集灯火印" src="website/assets/lamp0.svg"></a><a href="#user-content-night-0"><img width="33.33%" align="top" alt="撤下猫爪印" src="website/assets/cat1.svg"></a><a href="#user-content-night-6"><img width="33.33%" align="top" alt="收集书页印" src="website/assets/book0.svg"></a>&emsp;</span> <span id="user-content-night-3">&emsp;<a href="#user-content-night-2"><img width="33.33%" align="top" alt="撤下灯火印" src="website/assets/lamp1.svg"></a><a href="#user-content-night-1"><img width="33.33%" align="top" alt="撤下猫爪印" src="website/assets/cat1.svg"></a><a href="#user-content-night-7"><img width="33.33%" align="top" alt="收集书页印" src="website/assets/book0.svg"></a>&emsp;</span> <span id="user-content-night-4">&emsp;<a href="#user-content-night-5"><img width="33.33%" align="top" alt="收集灯火印" src="website/assets/lamp0.svg"></a><a href="#user-content-night-6"><img width="33.33%" align="top" alt="收集猫爪印" src="website/assets/cat0.svg"></a><a href="#user-content-night-0"><img width="33.33%" align="top" alt="撤下书页印" src="website/assets/book1.svg"></a>&emsp;</span> <span id="user-content-night-5">&emsp;<a href="#user-content-night-4"><img width="33.33%" align="top" alt="撤下灯火印" src="website/assets/lamp1.svg"></a><a href="#user-content-night-7"><img width="33.33%" align="top" alt="收集猫爪印" src="website/assets/cat0.svg"></a><a href="#user-content-night-1"><img width="33.33%" align="top" alt="撤下书页印" src="website/assets/book1.svg"></a>&emsp;</span> <span id="user-content-night-6">&emsp;<a href="#user-content-night-7"><img width="33.33%" align="top" alt="收集灯火印" src="website/assets/lamp0.svg"></a><a href="#user-content-night-4"><img width="33.33%" align="top" alt="撤下猫爪印" src="website/assets/cat1.svg"></a><a href="#user-content-night-2"><img width="33.33%" align="top" alt="撤下书页印" src="website/assets/book1.svg"></a>&emsp;</span> <span id="user-content-night-7">&emsp;<a href="https://j1nray.github.io/OfflineReaderPC/#ticket"><img width="100%" align="top" alt="领取深夜图书馆藏书票" src="website/assets/ticket.svg"></a>&emsp;</span></pre>
+<!-- /stamps -->
+
+## 入馆与安装
+
+<a href="https://j1nray.github.io/OfflineReaderPC/#chapter-01"><sub>☾　夜读手册 · 雨巷入口 ↗</sub></a>
+
+在 [Windows 发布页](https://github.com/J1nRay/OfflineReaderPC/releases/latest) 选择安装包。64 位 Windows 通常选 **x64**，正在使用 32 位版的读者请选择 **ia32**。
+
+从 1.9.0 或更早版本升级，先关闭阅读器，再手动覆盖安装一次，无需卸载。安装前请核对发布者仓库和文件名，Windows 可能提示未知发布者。
+
+阅读无需联网。安装版每天首次启动时会联网检查更新，可在「设置 → 关于」关闭。发现新版本后，由你决定是否下载。
+
+## 整理书架
+
+<a href="https://j1nray.github.io/OfflineReaderPC/#chapter-02"><sub>☾　夜读手册 · 阁楼书架 ↗</sub></a>
+
+在书架按 `Ctrl+O`，或把 TXT、EPUB 拖进窗口。导入 TXT 前先预览正文，确认编码、书名和章节。EPUB 支持未加密的文字书，提取正文，不保留插图和原版排版。
+
+把一本书拖到另一本书的中央即可建组。拖到卡片左右边缘可以调整顺序。用 `Ctrl+F` 在当前分组里搜书名或作者。
+
+经常给同一文件夹添书，可以在书架关联文件夹，之后点「增量扫描」。看完变更预览再决定导入哪些书。
+
+## 灯下阅读
+
+<a href="https://j1nray.github.io/OfflineReaderPC/#chapter-03"><sub>☾　夜读手册 · 窗边座椅 ↗</sub></a>
+
+点书封查看目录，点卡片下方的按钮开始或继续阅读。按 `F7` 切换双页，窗口较窄时会自动显示单页。用 `←` 和 `→` 在双页模式里翻页。
+
+按 `F10` 隐藏工具栏，按 `F11` 切换全屏。想歇一歇眼睛，按 `F6` 打开离线朗读，需要 Windows PowerShell 和对应语言的本机桌面语音。
+
+阅读时按 `Ctrl+F` 搜索全书。点结果跳到原文，再按 `Alt+←` 回到刚才的位置。
+
+## 书签与备份
+
+<a href="https://j1nray.github.io/OfflineReaderPC/#chapter-04"><sub>☾　夜读手册 · 馆员书桌 ↗</sub></a>
+
+选中同一章内的一段话，右键添加书签并写下备注。书签与笔记面板可以按关键词筛选，也能导出 Markdown。按 `Ctrl+B` 回到书架。
+
+在「设置 → 数据与存储」里可以立即备份，或调整自动备份频率。默认每天备份，保留最近 7 份。备份包含正文、进度、分组、书签、笔记和回收站，使用明文 JSON，请妥善保管。
+
+换电脑时用「从备份合并」导入。已有的记录优先，阅读时长、应用偏好和解析规则不会随书库迁移。
+
+<!-- /night-guide -->
+
+---
 
 ## 应用更新
 
@@ -244,6 +298,19 @@ npm run build:win:ia32
 | `npm run build:win` | 构建并打包 Windows x64 安装包 |
 | `npm run build:win:ia32` | 构建并打包 Windows ia32 安装包 |
 | `npm run preview` | 预览构建后的前端产物 |
+
+### 深夜图书馆网站
+
+网站与桌面阅读器独立构建。使用 Node.js 20 或更高版本，在仓库根目录执行以下命令。
+
+```bash
+npm --prefix website ci
+npm --prefix website run build
+```
+
+直接打开 `website/dist/readme.html` 体验本地版 README，或打开 `website/dist/index.html` 进入书房。桌面阅读器的 `npm run build` 无需安装网站依赖。安装了 Chrome 的环境可运行 `npm --prefix website test` 检查互动与导出。
+
+四章手册直接取自本文件中集印区和 `<!-- /night-guide -->` 之间的内容，插画按章节顺序配对。改动正文后重新构建即可。网站在浏览器本地记录藏书印，不读取桌面端的书库。GitHub Pages 使用单独的手动工作流，只发布 `website/dist/`。
 
 ## 数据存储
 
