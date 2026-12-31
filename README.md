@@ -310,7 +310,9 @@ npm --prefix website run build
 
 直接打开 `website/dist/readme.html` 体验本地版 README，或打开 `website/dist/index.html` 进入书房。桌面阅读器的 `npm run build` 无需安装网站依赖。安装了 Chrome 的环境可运行 `npm --prefix website test` 检查互动与导出。
 
-四章手册直接取自本文件中集印区和 `<!-- /night-guide -->` 之间的内容，插画按章节顺序配对。改动正文后重新构建即可。网站在浏览器本地记录藏书印，不读取桌面端的书库。GitHub Pages 使用单独的手动工作流，只发布 `website/dist/`。
+四章手册直接取自本文件中集印区和 `<!-- /night-guide -->` 之间的内容，插画按章节顺序配对。网站在浏览器本地记录藏书印，不读取桌面端的书库。
+
+将 `README.md`、`website/`、`RELEASING.md`、根目录的 `package.json` 或 `.github/workflows/website.yml` 的改动推送到 `main` 后，GitHub Actions 会自动构建网站并将 `website/dist/` 发布到 GitHub Pages。需要重新部署时，也可以在 Actions 中手动运行「OfflineReader Midnight Library」。
 
 ## 数据存储
 

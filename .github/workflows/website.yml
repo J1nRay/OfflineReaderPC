@@ -1,7 +1,19 @@
 name: OfflineReader Midnight Library
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'website/**'
+      - 'RELEASING.md'
+      - 'package.json'
+      - '.github/workflows/website.yml'
   workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
